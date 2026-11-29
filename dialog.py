@@ -1,0 +1,991 @@
+"""
+Copyright 2026 Dr. Horst Duester
+
+        begin                : 2026-08-12
+        email                : horst.duester@kappasys.ch
+
+/***************************************************************************
+ *                                                                         *
+ *   This program is free software; you can redistribute it and/or modify  *
+ *   it under the terms of the GNU General Public License as published by  *
+ *   the Free Software Foundation; either version 2 of the License, or     *
+ *   (at your option) any later version.                                   *
+ *                                                                         *
+ ***************************************************************************/
+
+Main dialog of the MapReel plugin.
+
+Two modes:
+  zoom  -- zoom from an overview to a target point
+  route -- draw a line (route/track) progressively, camera static or following
+"""
+
+import glob
+import math
+import os
+
+from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform,
+                       QgsDistanceArea, QgsGeometry, QgsPointXY, QgsProject,
+                       QgsSettings)
+from qgis.gui import (QgsColorButton, QgsFileWidget, QgsMapLayerComboBox,
+                      QgsMapToolEmitPoint, QgsRubberBand, QgsVertexMarker)
+from qgis.PyQt.QtCore import QProcess
+from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
+                                 QDialogButtonBox, QDoubleSpinBox, QFormLayout,
+                                 QGroupBox, QHBoxLayout, QLabel, QMessageBox,
+                                 QProgressBar, QPushButton, QScrollArea, QSpinBox,
+                                 QVBoxLayout, QWidget)
+
+from .animation import (chain_lines, compute_frames, compute_route_frames,
+                        cumulative, partial_line, point_at)
+from .compat import (FILE_GET_DIR, FILE_GET_FILE, FRAME_NONE, GEOM_LINE, GEOM_POINT, MARKER_CROSS,
+                     MSG_YES, PROC_FAILED_TO_START, PROC_NOT_RUNNING, ROLE_ACTION, ROLE_HELP,
+                     ROLE_REJECT, SCROLL_OFF, raster_layer_filter)
+from .flight3d.runner import FlightRunner
+from .help import show_help
+from .renderer import FrameRenderer
+from .tools import find_blender, find_ffmpeg, resolve_program
+
+MERC = QgsCoordinateReferenceSystem('EPSG:3857')
+WGS84 = QgsCoordinateReferenceSystem('EPSG:4326')
+SETTINGS = 'map_reel/'
+
+PRESETS = ['1920x1080', '3840x2160', '1280x720', '1080x1920', '1080x1080']
+DEFAULT_PRESET = PRESETS[0]
+
+
+class MapReelDialog(QDialog):
+
+    def __init__(self, iface, parent=None):
+        super().__init__(parent or iface.mainWindow())
+        self.iface = iface
+        self.canvas = iface.mapCanvas()
+        self.setWindowTitle(self.tr('MapReel'))
+
+        self.target = None        # QgsPointXY in EPSG:3857
+        self.start_view = None    # (cx, cy, width, height) in EPSG:3857
+        self.route = None         # [(x, y), ...] in EPSG:3857
+        self.renderer = None
+        self.ffmpeg = None
+        self.flight = None
+        self.route_layer_id = None
+        self._running = False
+        self._prev_tool = None
+        self._vmarker = None
+        self._rubber = None
+
+        self.pick_tool = QgsMapToolEmitPoint(self.canvas)
+        self.pick_tool.canvasClicked.connect(self._on_canvas_clicked)
+
+        self._build_ui()
+        self._load_settings()
+        self._on_mode_changed()
+
+    # ------------------------------------------------------------------ UI
+    def _build_ui(self):
+        # Settings live in a scroll area; info line, progress and buttons stay
+        # visible below it, so the dialog fits on small screens.
+        outer = QVBoxLayout(self)
+        self.content = QWidget()
+        lay = QVBoxLayout(self.content)
+        lay.setContentsMargins(0, 0, 6, 0)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(FRAME_NONE)
+        self.scroll.setHorizontalScrollBarPolicy(SCROLL_OFF)
+        self.scroll.setWidget(self.content)
+        outer.addWidget(self.scroll)
+
+        # Mode
+        fl = QFormLayout()
+        self.cb_mode = QComboBox()
+        self.cb_mode.addItem(self.tr('Zoom to point'), 'zoom')
+        self.cb_mode.addItem(self.tr('Animate route'), 'route')
+        self.cb_mode.addItem(self.tr('3D flight (Blender)'), 'flight3d')
+        self.cb_mode.currentIndexChanged.connect(self._on_mode_changed)
+        fl.addRow(self.tr('Mode:'), self.cb_mode)
+        lay.addLayout(fl)
+
+        # --- zoom: target
+        self.grp_target = QGroupBox(self.tr('Target point'))
+        gl = QVBoxLayout(self.grp_target)
+        self.lbl_target = QLabel(self.tr('– not set yet –'))
+        row = QHBoxLayout()
+        b_sel = QPushButton(self.tr('From selection'))
+        b_sel.setToolTip(self.tr('Selected feature of the active layer '
+                                 '(or its only feature)'))
+        b_sel.clicked.connect(self._target_from_selection)
+        b_pick = QPushButton(self.tr('Click on map'))
+        b_pick.clicked.connect(self._start_pick)
+        row.addWidget(b_sel)
+        row.addWidget(b_pick)
+        gl.addWidget(self.lbl_target)
+        gl.addLayout(row)
+        lay.addWidget(self.grp_target)
+
+        # --- zoom: views
+        self.grp_view = QGroupBox(self.tr('View'))
+        fl = QFormLayout(self.grp_view)
+        self.lbl_start = QLabel(self.tr('current map view when rendering'))
+        b_start = QPushButton(self.tr('Use current view as start'))
+        b_start.clicked.connect(self._capture_start)
+        fl.addRow(self.tr('Start:'), self.lbl_start)
+        fl.addRow('', b_start)
+        self.sp_end = self._kmspin(3.0)
+        self.sp_end.setToolTip(self.tr('Real width of the visible map area '
+                                       'at the end (measured at the target)'))
+        b_end = QPushButton(self.tr('From current view'))
+        b_end.clicked.connect(self._capture_end)
+        row = QHBoxLayout()
+        row.addWidget(self.sp_end)
+        row.addWidget(b_end)
+        fl.addRow(self.tr('End width:'), row)
+        lay.addWidget(self.grp_view)
+
+        # --- route
+        self.grp_route = QGroupBox(self.tr('Route'))
+        fl = QFormLayout(self.grp_route)
+        self.lbl_route = QLabel(self.tr('– not set yet –'))
+        b_route = QPushButton(self.tr('From selection'))
+        b_route.setToolTip(self.tr('Selected line feature of the active layer '
+                                   '(or its only feature), e.g. a GPX track. '
+                                   'Several selected lines are joined into one route.'))
+        b_route.clicked.connect(self._route_from_selection)
+        self.chk_route_rev = QCheckBox(self.tr('Reverse direction'))
+        fl.addRow(self.tr('Line:'), self.lbl_route)
+        fl.addRow('', b_route)
+        fl.addRow('', self.chk_route_rev)
+
+        self.cb_camera = QComboBox()
+        self.cb_camera.addItem(self.tr('Show whole route'), 'fit')
+        self.cb_camera.addItem(self.tr('Follow the route'), 'follow')
+        self.cb_camera.currentIndexChanged.connect(self._on_camera_changed)
+        self.lbl_camera = QLabel(self.tr('Camera:'))
+        fl.addRow(self.lbl_camera, self.cb_camera)
+
+        self.sp_follow = self._kmspin(5.0)
+        self.sp_follow.setToolTip(self.tr('Real width of the visible map area '
+                                          'while following the route'))
+        self.b_follow = QPushButton(self.tr('From current view'))
+        self.b_follow.clicked.connect(self._capture_follow)
+        row = QHBoxLayout()
+        row.addWidget(self.sp_follow)
+        row.addWidget(self.b_follow)
+        self.lbl_follow = QLabel(self.tr('View width:'))
+        fl.addRow(self.lbl_follow, row)
+        self.sp_smooth = self._dspin(0, 10, 1.0, ' s')
+        self.sp_smooth.setToolTip(self.tr('Averages the camera movement over this '
+                                          'time span to avoid jerky turns'))
+        self.lbl_smooth = QLabel(self.tr('Camera smoothing:'))
+        fl.addRow(self.lbl_smooth, self.sp_smooth)
+
+        self.btn_line_color = QgsColorButton()
+        self.btn_line_color.setColor(QColor('#e31a1c'))
+        self.sp_line_width = QSpinBox()
+        self.sp_line_width.setRange(1, 60)
+        self.sp_line_width.setValue(6)
+        self.sp_line_width.setSuffix(' px')
+        row = QHBoxLayout()
+        row.addWidget(self.btn_line_color)
+        row.addWidget(self.sp_line_width)
+        fl.addRow(self.tr('Line style:'), row)
+        self.chk_ghost = QCheckBox(self.tr('Show whole route faintly'))
+        fl.addRow('', self.chk_ghost)
+        lay.addWidget(self.grp_route)
+        self._build_flight_group(lay)
+
+        # --- animation
+        g = QGroupBox(self.tr('Animation'))
+        fl = QFormLayout(g)
+        self.sp_fps = QSpinBox()
+        self.sp_fps.setRange(1, 120)
+        self.sp_fps.setValue(25)
+        self.sp_dur = self._dspin(0.5, 600, 6.0, ' s')
+        self.sp_hold0 = self._dspin(0, 60, 1.0, ' s')
+        self.sp_hold1 = self._dspin(0, 60, 1.5, ' s')
+        self.cb_ease = QComboBox()
+        for key, label in (('smooth', self.tr('Smooth (ease in/out)')),
+                           ('smoother', self.tr('Smoother')),
+                           ('linear', self.tr('Linear'))):
+            self.cb_ease.addItem(label, key)
+        self.chk_reverse = QCheckBox(self.tr('Reverse (zoom out from the point)'))
+        fl.addRow(self.tr('Frames/s:'), self.sp_fps)
+        fl.addRow(self.tr('Duration:'), self.sp_dur)
+        fl.addRow(self.tr('Hold at start:'), self.sp_hold0)
+        fl.addRow(self.tr('Hold at end:'), self.sp_hold1)
+        fl.addRow(self.tr('Easing:'), self.cb_ease)
+        fl.addRow('', self.chk_reverse)
+        lay.addWidget(g)
+
+        # --- output
+        g = QGroupBox(self.tr('Output'))
+        fl = QFormLayout(g)
+        self.cb_size = QComboBox()
+        labels = {
+            '1920x1080': self.tr('Full HD 1920×1080'),
+            '3840x2160': self.tr('4K 3840×2160'),
+            '1280x720': self.tr('HD 1280×720'),
+            '1080x1920': self.tr('Portrait 1080×1920'),
+            '1080x1080': self.tr('Square 1080×1080'),
+        }
+        for key in PRESETS:
+            self.cb_size.addItem(labels[key], key)
+        self.fw_out = QgsFileWidget()
+        self.fw_out.setStorageMode(FILE_GET_DIR)
+        self.fw_out.setFilePath(os.path.expanduser('~/mapreel_frames'))
+        row = QHBoxLayout()
+        self.chk_marker = QCheckBox(self.tr('Draw marker'))
+        self.chk_marker.setToolTip(self.tr('Zoom: marker at the target point. '
+                                           'Route: marker at the head of the line.'))
+        self.btn_color = QgsColorButton()
+        self.btn_color.setColor(QColor('#e31a1c'))
+        self.sp_msize = QSpinBox()
+        self.sp_msize.setRange(4, 200)
+        self.sp_msize.setValue(28)
+        self.sp_msize.setSuffix(' px')
+        row.addWidget(self.chk_marker)
+        row.addWidget(self.btn_color)
+        row.addWidget(self.sp_msize)
+        self.chk_mp4 = QCheckBox(self.tr('Also create MP4 (ffmpeg)'))
+        self.ffmpeg_exe = find_ffmpeg()
+        if not self.ffmpeg_exe:
+            self.chk_mp4.setEnabled(False)
+            self.chk_mp4.setToolTip(self.tr('ffmpeg not found in PATH'))
+        fl.addRow(self.tr('Resolution:'), self.cb_size)
+        fl.addRow(self.tr('Folder:'), self.fw_out)
+        fl.addRow('', row)
+        fl.addRow('', self.chk_mp4)
+        lay.addWidget(g)
+
+        self.lbl_info = QLabel()
+        self.lbl_info.setWordWrap(True)
+        lay.addStretch(1)
+        outer.addWidget(self.lbl_info)
+        self.progress = QProgressBar()
+        self.progress.setVisible(False)
+        outer.addWidget(self.progress)
+
+        self.buttons = QDialogButtonBox()
+        self.btn_render = self.buttons.addButton(self.tr('Render'), ROLE_ACTION)
+        self.btn_cancel = self.buttons.addButton(self.tr('Cancel'), ROLE_ACTION)
+        self.btn_close = self.buttons.addButton(self.tr('Close'), ROLE_REJECT)
+        self.btn_help = self.buttons.addButton(self.tr('Help'), ROLE_HELP)
+        self.btn_help.clicked.connect(lambda: show_help(self))
+        self.btn_cancel.setVisible(False)
+        self.btn_render.clicked.connect(self._render)
+        self.btn_cancel.clicked.connect(self._cancel)
+        self.btn_close.clicked.connect(self.reject)
+        outer.addWidget(self.buttons)
+
+    def _build_flight_group(self, lay):
+        self.grp_flight = QGroupBox(self.tr('3D flight'))
+        fl = QFormLayout(self.grp_flight)
+        self.cb_dem = QgsMapLayerComboBox()
+        self.cb_dem.setFilters(raster_layer_filter())
+        self.cb_dem.setToolTip(self.tr('Elevation model for the terrain, e.g. SRTM'))
+        fl.addRow(self.tr('Elevation model:'), self.cb_dem)
+        self.sp_margin = self._kmspin(3.0)
+        self.sp_margin.setToolTip(self.tr('Terrain shown around the route'))
+        fl.addRow(self.tr('Surroundings:'), self.sp_margin)
+        self.cb_tex = QComboBox()
+        for px in (4096, 8192, 16384):
+            self.cb_tex.addItem('{} px'.format(px), px)
+        self.cb_tex.setToolTip(self.tr('Resolution of the map draped on the terrain. '
+                                       'Larger = sharper, but slower to export.'))
+        fl.addRow(self.tr('Map texture:'), self.cb_tex)
+        self.cb_detail = QComboBox()
+        self.cb_detail.addItem(self.tr('Off'), 0.0)
+        for res in (2.0, 1.5, 1.0, 0.5):
+            self.cb_detail.addItem(self.tr('{} m per pixel').format(res), res)
+        self.cb_detail.setToolTip(self.tr('Extra high-resolution map tiles in a corridor along the '
+                                          'route, where the camera is close to the ground. Finer = '
+                                          'sharper foreground, but more export time and memory.'))
+        fl.addRow(self.tr('Detail along route:'), self.cb_detail)
+        self.sp_vscale = self._dspin(0.5, 5.0, 1.5, ' ×')
+        self.sp_vscale.setToolTip(self.tr('Vertical exaggeration of the terrain'))
+        fl.addRow(self.tr('Exaggeration:'), self.sp_vscale)
+
+        def mspin(lo, hi, val, tip):
+            sp = QSpinBox()
+            sp.setRange(lo, hi)
+            sp.setValue(val)
+            sp.setSuffix(' m')
+            sp.setToolTip(tip)
+            return sp
+
+        self.sp_cam_dist = mspin(20, 50000, 700, self.tr('Horizontal distance of the camera '
+                                                         'behind the point it looks at'))
+        self.sp_cam_height = mspin(0, 20000, 250, self.tr('Camera height above that point'))
+        self.sp_lookahead = mspin(0, 20000, 120, self.tr('The camera looks at a point this far '
+                                                         'ahead of the head of the line'))
+        self.sp_clear = mspin(0, 5000, 100, self.tr('Minimum height of the camera above the terrain'))
+        row = QHBoxLayout()
+        row.addWidget(self.sp_cam_dist)
+        row.addWidget(QLabel(self.tr('height')))
+        row.addWidget(self.sp_cam_height)
+        fl.addRow(self.tr('Camera distance:'), row)
+        row = QHBoxLayout()
+        row.addWidget(self.sp_lookahead)
+        row.addWidget(QLabel(self.tr('clearance')))
+        row.addWidget(self.sp_clear)
+        fl.addRow(self.tr('Look ahead:'), row)
+        self.sp_lens = QSpinBox()
+        self.sp_lens.setRange(10, 200)
+        self.sp_lens.setValue(24)
+        self.sp_lens.setSuffix(' mm')
+        self.sp_lens.setToolTip(self.tr('Focal length: small = wide angle'))
+        self.sp_smooth3d = self._dspin(0, 10, 1.5, ' s')
+        self.sp_smooth3d.setToolTip(self.tr('Averages the camera movement over this '
+                                            'time span to avoid jerky turns'))
+        row = QHBoxLayout()
+        row.addWidget(self.sp_lens)
+        row.addWidget(QLabel(self.tr('smoothing')))
+        row.addWidget(self.sp_smooth3d)
+        fl.addRow(self.tr('Lens:'), row)
+        self.sp_line_m = mspin(1, 2000, 20, self.tr('Width of the route line in the terrain'))
+        fl.addRow(self.tr('Line width:'), self.sp_line_m)
+
+        self.fw_blender = QgsFileWidget()
+        self.fw_blender.setStorageMode(FILE_GET_FILE)
+        self.fw_blender.setFilePath(find_blender())
+        self.fw_blender.setToolTip(self.tr('Blender executable (version 4.2 or newer)'))
+        fl.addRow(self.tr('Blender:'), self.fw_blender)
+        self.cb_engine = QComboBox()
+        self.cb_engine.addItem(self.tr('Cycles (best quality, GPU if available)'), 'cycles')
+        self.cb_engine.addItem(self.tr('Eevee (fast, needs a graphics card)'), 'eevee')
+        self.sp_samples = QSpinBox()
+        self.sp_samples.setRange(1, 4096)
+        self.sp_samples.setValue(32)
+        self.sp_samples.setToolTip(self.tr('Cycles samples per pixel (denoised)'))
+        row = QHBoxLayout()
+        row.addWidget(self.cb_engine)
+        row.addWidget(self.sp_samples)
+        fl.addRow(self.tr('Render engine:'), row)
+        lay.addWidget(self.grp_flight)
+
+    @staticmethod
+    def _guess_dem():
+        """A single-band raster that looks like an elevation model (not a basemap)."""
+        from qgis.core import QgsRasterLayer
+        rasters = [lyr for lyr in QgsProject.instance().mapLayers().values()
+                   if isinstance(lyr, QgsRasterLayer) and lyr.isValid()
+                   and lyr.bandCount() == 1 and lyr.providerType() != 'wms']
+        keys = ('srtm', 'dem', 'dtm', 'dhm', 'dgm', 'höhe', 'hoehe', 'elev', 'mnt', 'mdt')
+        named = [lyr for lyr in rasters if any(k in lyr.name().lower() for k in keys)]
+        return (named or rasters or [None])[0]
+
+    def _fit_to_screen(self):
+        """Size the dialog to its content, but never beyond the screen."""
+        self.content.adjustSize()
+        hint = self.content.sizeHint()
+        bottom = (self.buttons.sizeHint().height() + self.lbl_info.sizeHint().height()
+                  + self.progress.sizeHint().height() + 48)
+        screen = self.screen() if hasattr(self, 'screen') and self.screen() else None
+        if screen is None:
+            screen = QApplication.primaryScreen()
+        avail = screen.availableGeometry()
+        width = min(hint.width() + self.scroll.verticalScrollBar().sizeHint().width() + 40,
+                    int(avail.width() * 0.9))
+        height = min(hint.height() + bottom, int(avail.height() * 0.9))
+        self.resize(max(width, self.width()) if self.isVisible() else width, height)
+        # keep the window on screen (title bar reachable)
+        if self.isVisible():
+            geo = self.frameGeometry()
+            if geo.bottom() > avail.bottom() or geo.top() < avail.top():
+                self.move(geo.left(), max(avail.top(), avail.bottom() - geo.height()))
+
+    @staticmethod
+    def _dspin(lo, hi, val, suffix):
+        s = QDoubleSpinBox()
+        s.setRange(lo, hi)
+        s.setDecimals(1)
+        s.setSingleStep(0.5)
+        s.setValue(val)
+        s.setSuffix(suffix)
+        return s
+
+    @staticmethod
+    def _kmspin(val):
+        s = QDoubleSpinBox()
+        s.setRange(0.01, 20000)
+        s.setDecimals(2)
+        s.setSuffix(' km')
+        s.setValue(val)
+        return s
+
+    def _mode(self):
+        return self.cb_mode.currentData()
+
+    def _on_mode_changed(self, *_args):
+        mode = self._mode()
+        zoom, flight = mode == 'zoom', mode == 'flight3d'
+        self.grp_target.setVisible(zoom)
+        self.grp_view.setVisible(zoom)
+        self.chk_reverse.setVisible(zoom)
+        self.grp_route.setVisible(not zoom)
+        self.grp_flight.setVisible(flight)
+        # 2D route camera and pixel line width do not apply to the 3D flight
+        for w in (self.lbl_camera, self.cb_camera, self.lbl_follow, self.sp_follow,
+                  self.b_follow, self.lbl_smooth, self.sp_smooth, self.sp_line_width):
+            w.setVisible(not flight)
+        self.sp_msize.setVisible(not flight)
+        self._on_camera_changed()
+        self._show_canvas_items()
+        self._fit_to_screen()
+
+    def _on_camera_changed(self, *_args):
+        follow = self.cb_camera.currentData() == 'follow'
+        for w in (self.lbl_follow, self.sp_follow, self.b_follow,
+                  self.lbl_smooth, self.sp_smooth):
+            w.setEnabled(follow)
+
+    # ------------------------------------------------------- transforms
+    def _to_merc(self, crs):
+        return QgsCoordinateTransform(crs, MERC, QgsProject.instance())
+
+    def _canvas_crs(self):
+        return self.canvas.mapSettings().destinationCrs()
+
+    @staticmethod
+    def _lat_of(merc_y):
+        return math.degrees(2 * math.atan(math.exp(merc_y / 6378137.0)) - math.pi / 2)
+
+    def _km_to_merc(self, km, merc_y):
+        return km * 1000.0 / math.cos(math.radians(self._lat_of(merc_y)))
+
+    def _merc_to_km(self, width, merc_y):
+        return width * math.cos(math.radians(self._lat_of(merc_y))) / 1000.0
+
+    # ------------------------------------------------------------ selection
+    def _selected_feature(self):
+        layer = self.iface.activeLayer()
+        if layer is None or not hasattr(layer, 'selectedFeatures'):
+            self._warn(self.tr('Please activate a vector layer in the Layers panel.'))
+            return None, None
+        feats = layer.selectedFeatures()
+        if not feats:
+            feats = list(layer.getFeatures())
+        if len(feats) != 1:
+            self._warn(self.tr('{} features found – please select exactly '
+                               'one feature.').format(len(feats)))
+            return None, None
+        geom = feats[0].geometry()
+        if geom is None or geom.isEmpty():
+            self._warn(self.tr('Feature has no geometry.'))
+            return None, None
+        return layer, geom
+
+    # ------------------------------------------------------------ target
+    def _set_target(self, pt_merc):
+        self.target = pt_merc
+        ll = QgsCoordinateTransform(MERC, WGS84, QgsProject.instance()).transform(pt_merc)
+        self.lbl_target.setText('{:.6f}, {:.6f} (lon, lat)'.format(ll.x(), ll.y()))
+        self._show_canvas_items()
+
+    def _target_from_selection(self):
+        layer, geom = self._selected_feature()
+        if layer is None:
+            return
+        if geom.type() == GEOM_POINT:
+            pt = geom.centroid().asPoint()
+        else:
+            pt = geom.pointOnSurface().asPoint()
+        self._set_target(self._to_merc(layer.crs()).transform(pt))
+
+    def _start_pick(self):
+        self._prev_tool = self.canvas.mapTool()
+        self.canvas.setMapTool(self.pick_tool)
+        self.lbl_info.setText(self.tr('Click on the map to set the target point …'))
+
+    def _on_canvas_clicked(self, point, _button):
+        self._set_target(self._to_merc(self._canvas_crs()).transform(QgsPointXY(point)))
+        if self._prev_tool is not None:
+            self.canvas.setMapTool(self._prev_tool)
+        else:
+            self.canvas.unsetMapTool(self.pick_tool)
+        self.lbl_info.setText('')
+
+    # ------------------------------------------------------------- route
+    def _route_from_selection(self):
+        layer = self.iface.activeLayer()
+        if layer is None or not hasattr(layer, 'selectedFeatures'):
+            self._warn(self.tr('Please activate a vector layer in the Layers panel.'))
+            return
+        feats = layer.selectedFeatures()
+        if not feats:
+            feats = list(layer.getFeatures())
+            if len(feats) != 1:
+                self._warn(self.tr('{} features found – please select the line '
+                                   'features of the route.').format(len(feats)))
+                return
+        if layer.geometryType() != GEOM_LINE:
+            self._warn(self.tr('The selected feature is not a line.'))
+            return
+
+        da = QgsDistanceArea()
+        da.setSourceCrs(layer.crs(), QgsProject.instance().transformContext())
+        da.setEllipsoid(QgsProject.instance().ellipsoid() or 'EPSG:7030')
+        to_merc = self._to_merc(layer.crs())
+
+        parts = []
+        length_km = 0.0
+        for f in feats:
+            geom = f.geometry()
+            if geom is None or geom.isEmpty():
+                continue
+            length_km += da.measureLength(geom) / 1000.0
+            g = QgsGeometry(geom)
+            g.transform(to_merc)
+            if g.isMultipart():
+                parts.extend([(p.x(), p.y()) for p in part] for part in g.asMultiPolyline())
+            else:
+                parts.append([(p.x(), p.y()) for p in g.asPolyline()])
+        try:
+            coords, gaps = chain_lines(parts)
+        except ValueError:
+            self._warn(self.tr('The line has too few vertices.'))
+            return
+
+        self.route = coords
+        self.route_layer_id = layer.id()
+        text = self.tr('{} – {:.1f} km, {} vertices').format(
+            layer.name(), length_km, len(coords))
+        if len(feats) > 1:
+            text += '\n' + self.tr('{} lines joined').format(len(feats))
+        if gaps:
+            gap_km = self._merc_to_km(sum(gaps), self._route_center_y())
+            msg = self.tr('{} gaps bridged with straight lines ({:.2f} km)')
+            text += '\n' + msg.format(len(gaps), gap_km)
+        self.lbl_route.setText(text)
+        self._show_canvas_items()
+
+    def _route_coords(self):
+        return list(reversed(self.route)) if self.chk_route_rev.isChecked() else list(self.route)
+
+    def _route_center_y(self):
+        ys = [c[1] for c in self.route]
+        return (min(ys) + max(ys)) / 2
+
+    def _capture_follow(self):
+        cx, cy, w, _h = self._canvas_view_merc()
+        y = self._route_center_y() if self.route else cy
+        self.sp_follow.setValue(self._merc_to_km(w, y))
+
+    # ------------------------------------------------------ canvas items
+    def _show_canvas_items(self):
+        self._remove_canvas_items()
+        tr = QgsCoordinateTransform(MERC, self._canvas_crs(), QgsProject.instance())
+        if self._mode() == 'zoom' and self.target is not None:
+            m = QgsVertexMarker(self.canvas)
+            m.setCenter(tr.transform(self.target))
+            m.setIconType(MARKER_CROSS)
+            m.setIconSize(18)
+            m.setPenWidth(3)
+            m.setColor(QColor('#e31a1c'))
+            self._vmarker = m
+        if self._mode() in ('route', 'flight3d') and self.route:
+            rb = QgsRubberBand(self.canvas, GEOM_LINE)
+            rb.setColor(QColor(227, 26, 28, 160))
+            rb.setWidth(4)
+            line = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in self.route])
+            rb.setToGeometry(line, MERC)
+            self._rubber = rb
+
+    def _remove_canvas_items(self):
+        if self._vmarker is not None:
+            self.canvas.scene().removeItem(self._vmarker)
+            self._vmarker = None
+        if self._rubber is not None:
+            self.canvas.scene().removeItem(self._rubber)
+            self._rubber = None
+
+    # ------------------------------------------------------------- views
+    def _canvas_view_merc(self):
+        r = self._to_merc(self._canvas_crs()).transformBoundingBox(self.canvas.extent())
+        return r.center().x(), r.center().y(), r.width(), r.height()
+
+    def _capture_start(self):
+        self.start_view = self._canvas_view_merc()
+        km = self._merc_to_km(self.start_view[2], self.start_view[1])
+        self.lbl_start.setText(self.tr('captured (width ≈ {} km)').format(round(km)))
+
+    def _capture_end(self):
+        cx, cy, w, _h = self._canvas_view_merc()
+        y = self.target.y() if self.target else cy
+        self.sp_end.setValue(self._merc_to_km(w, y))
+
+    # ------------------------------------------------------------ render
+    def _style(self):
+        return {
+            'line_color': self.btn_line_color.color(),
+            'line_width': self.sp_line_width.value(),
+            'marker_color': self.btn_color.color(),
+            'marker_size': self.sp_msize.value() if self.chk_marker.isChecked() else 0,
+        }
+
+    def _zoom_job(self, aspect):
+        if self.target is None:
+            self._warn(self.tr('Please set a target point first.'))
+            return None
+        cx, cy, sw, sh = self.start_view or self._canvas_view_merc()
+        w0 = max(sw, sh / aspect)            # output frame covers the start view
+        w1 = self._km_to_merc(self.sp_end.value(), self.target.y())
+        extents = compute_frames(
+            start=(cx, cy, w0),
+            target=(self.target.x(), self.target.y()),
+            end_width=w1, aspect=aspect,
+            fps=self.sp_fps.value(), seconds=self.sp_dur.value(),
+            hold_start=self.sp_hold0.value(), hold_end=self.sp_hold1.value(),
+            easing=self.cb_ease.currentData(),
+            reverse=self.chk_reverse.isChecked())
+        overlays = None
+        if self.chk_marker.isChecked():
+            overlays = [{'point': (self.target.x(), self.target.y())}] * len(extents)
+        return extents, overlays, self._style(), 'zoom.mp4'
+
+    def _route_job(self, aspect):
+        if not self.route:
+            self._warn(self.tr('Please select a route (line feature) first.'))
+            return None
+        coords = self._route_coords()
+        frames = compute_route_frames(
+            coords, aspect,
+            fps=self.sp_fps.value(), seconds=self.sp_dur.value(),
+            hold_start=self.sp_hold0.value(), hold_end=self.sp_hold1.value(),
+            easing=self.cb_ease.currentData(),
+            camera=self.cb_camera.currentData(),
+            follow_width=self._km_to_merc(self.sp_follow.value(), self._route_center_y()),
+            smooth=self.sp_smooth.value())
+        cum = cumulative(coords)
+        marker = self.chk_marker.isChecked()
+        extents, overlays = [], []
+        for extent, d in frames:
+            extents.append(extent)
+            ov = {'line': partial_line(coords, cum, d)}
+            if marker:
+                ov['point'] = point_at(coords, cum, d)[0]
+            overlays.append(ov)
+        style = self._style()
+        if self.chk_ghost.isChecked():
+            style['ghost'] = coords
+        return extents, overlays, style, 'route.mp4'
+
+    def _render(self):
+        out_dir = self.fw_out.filePath().strip()
+        if not out_dir:
+            self._warn(self.tr('Please choose an output folder.'))
+            return
+
+        width, height = (int(v) for v in self.cb_size.currentData().split('x'))
+        if self._mode() == 'flight3d':
+            self._render_flight(out_dir, width, height)
+            return
+        aspect = height / float(width)
+        job = self._zoom_job(aspect) if self._mode() == 'zoom' else self._route_job(aspect)
+        if job is None:
+            return
+        extents, overlays, style, self._mp4_name = job
+
+        if not self._prepare_out_dir(out_dir):
+            return
+
+        self._save_settings()
+        self.renderer = FrameRenderer(
+            layers=self.canvas.layers(), crs=MERC, size=(width, height),
+            frames=extents, out_dir=out_dir,
+            background=self.canvas.canvasColor(),
+            overlays=overlays, style=style, parent=self)
+        self.renderer.progress.connect(self._on_progress)
+        self.renderer.finished.connect(self._on_finished)
+
+        self._busy(True)
+        self.progress.setRange(0, len(extents))
+        self.progress.setValue(0)
+        self.lbl_info.setText(self.tr('Rendering {} frames …').format(len(extents)))
+        self.renderer.start()
+
+    def _prepare_out_dir(self, out_dir):
+        os.makedirs(out_dir, exist_ok=True)
+        old = sorted(glob.glob(os.path.join(out_dir, 'frame_*.png')))
+        if old:
+            res = QMessageBox.question(
+                self, self.tr('MapReel'),
+                self.tr('Delete {} existing frame_*.png files in this folder?').format(len(old)))
+            if res != MSG_YES:
+                return False
+            for f in old:
+                os.remove(f)
+        return True
+
+    def _render_flight(self, out_dir, width, height):
+        if not self.route:
+            self._warn(self.tr('Please select a route (line feature) first.'))
+            return
+        dem = self.cb_dem.currentLayer()
+        if dem is None:
+            self._warn(self.tr('Please choose an elevation model.'))
+            return
+        blender = resolve_program(self.fw_blender.filePath())        # also Blender.app on macOS
+        if not blender:
+            self._warn(self.tr('Blender was not found. Install Blender 4.2 or newer '
+                               'and choose the program file.'))
+            return
+        if not self._prepare_out_dir(out_dir):
+            return
+        skip = {dem.id(), self.route_layer_id}
+        tex_layers = [lyr for lyr in self.canvas.layers() if lyr.id() not in skip]
+        params = {
+            'margin': self.sp_margin.value() * 1000.0,
+            'texture_px': self.cb_tex.currentData(),
+            'detail_res': self.cb_detail.currentData(),
+            'corridor': max(800.0, 1.5 * self.sp_cam_dist.value()),
+            'vertical_scale': self.sp_vscale.value(),
+            'fps': self.sp_fps.value(),
+            'duration': self.sp_dur.value(),
+            'hold_start': self.sp_hold0.value(),
+            'hold_end': self.sp_hold1.value(),
+            'easing': self.cb_ease.currentData(),
+            'cam_distance': float(self.sp_cam_dist.value()),
+            'cam_height': float(self.sp_cam_height.value()),
+            'lookahead': float(self.sp_lookahead.value()),
+            'clearance': float(self.sp_clear.value()),
+            'smooth': self.sp_smooth3d.value(),
+            'lens': float(self.sp_lens.value()),
+            'line_color': self.btn_line_color.color().name(),
+            'line_width': float(self.sp_line_m.value()),
+            'ghost': self.chk_ghost.isChecked(),
+            'marker': self.chk_marker.isChecked(),
+            'marker_color': self.btn_color.color().name(),
+            'size': (width, height),
+            'engine': self.cb_engine.currentData(),
+            'samples': self.sp_samples.value(),
+        }
+        self._save_settings()
+        self._mp4_name = 'flight.mp4'
+        self.flight = FlightRunner(
+            blender=blender, out_dir=out_dir, route=self._route_coords(), route_crs=MERC,
+            dem_layer=dem, tex_layers=tex_layers, params=params,
+            background=self.canvas.canvasColor(), parent=self)
+        self.flight.progress.connect(self._on_flight_progress)
+        self.flight.status.connect(self.lbl_info.setText)
+        self.flight.finished.connect(self._on_finished)
+        self._busy(True)
+        self.progress.setRange(0, 0)
+        self.flight.start()
+
+    def _on_flight_progress(self, done, total):
+        self.progress.setRange(0, total)
+        self.progress.setValue(done)
+
+    def _on_progress(self, done, total):
+        self.progress.setValue(done)
+
+    def _on_finished(self, ok, msg):
+        out_dir = self.fw_out.filePath()
+        if not ok and self._mode() == 'flight3d' and self._running:
+            self._busy(False)
+            self.progress.setRange(0, 1)
+            self.progress.setValue(0)
+            self.lbl_info.setText(self.tr('3D flight failed.'))
+            self._warn(msg)
+            return
+        if ok and self.chk_mp4.isChecked() and self.chk_mp4.isEnabled():
+            self._run_ffmpeg(out_dir)
+            return
+        self._busy(False)
+        self.lbl_info.setText('{} → {}'.format(msg, out_dir))
+
+    def _run_ffmpeg(self, out_dir):
+        mp4 = os.path.join(out_dir, self._mp4_name)
+        args = ['-y', '-framerate', str(self.sp_fps.value()),
+                '-i', os.path.join(out_dir, 'frame_%04d.png'),
+                '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18',
+                '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', mp4]
+        self.lbl_info.setText(self.tr('Creating MP4 …'))
+        self.progress.setRange(0, 0)
+        self.ffmpeg = QProcess(self)
+        self.ffmpeg.finished.connect(lambda code, _st: self._on_ffmpeg_done(code, mp4))
+        self.ffmpeg.errorOccurred.connect(self._on_ffmpeg_error)
+        self.ffmpeg.start(self.ffmpeg_exe, args)
+
+    def _on_ffmpeg_done(self, code, mp4):
+        self._busy(False)
+        self.progress.setRange(0, 1)
+        self.progress.setValue(1)
+        if code == 0:
+            self.lbl_info.setText(self.tr('Done: {}').format(mp4))
+        else:
+            err = bytes(self.ffmpeg.readAllStandardError()).decode(errors='replace')
+            self.lbl_info.setText(self.tr('ffmpeg error (frames are complete anyway).'))
+            self._warn(err[-1500:])
+
+    def _on_ffmpeg_error(self, error):
+        if error == PROC_FAILED_TO_START and self._running:
+            self._busy(False)
+            self.lbl_info.setText(self.tr('ffmpeg error (frames are complete anyway).'))
+
+    def _stop_all(self):
+        """Stop rendering / ffmpeg and reset the UI immediately, without
+        waiting for any finished signal from the job or the process."""
+        if self.renderer is not None:
+            for sig, slot in ((self.renderer.progress, self._on_progress),
+                              (self.renderer.finished, self._on_finished)):
+                try:
+                    sig.disconnect(slot)
+                except (TypeError, RuntimeError):
+                    pass
+            self.renderer.cancel()
+        if self.flight is not None:
+            for sig, slot in ((self.flight.progress, self._on_flight_progress),
+                              (self.flight.finished, self._on_finished)):
+                try:
+                    sig.disconnect(slot)
+                except (TypeError, RuntimeError):
+                    pass
+            self.flight.cancel()
+        if self.ffmpeg is not None:
+            try:
+                self.ffmpeg.finished.disconnect()
+                self.ffmpeg.errorOccurred.disconnect()
+            except (TypeError, RuntimeError):
+                pass
+            if self.ffmpeg.state() != PROC_NOT_RUNNING:
+                self.ffmpeg.kill()
+        self._busy(False)
+
+    def _cancel(self):
+        self._stop_all()
+        self.progress.setRange(0, 1)
+        self.progress.setValue(0)
+        self.lbl_info.setText(self.tr('Cancelled'))
+
+    def _busy(self, busy):
+        self._running = busy
+        self.progress.setVisible(True)
+        self.btn_render.setEnabled(not busy)
+        self.btn_cancel.setVisible(busy)
+
+    # --------------------------------------------------------- settings
+    def _save_settings(self):
+        s = QgsSettings()
+        values = {
+            'mode': self.cb_mode.currentData(),
+            'fps': self.sp_fps.value(),
+            'duration': self.sp_dur.value(),
+            'hold_start': self.sp_hold0.value(),
+            'hold_end': self.sp_hold1.value(),
+            'end_km': self.sp_end.value(),
+            'easing': self.cb_ease.currentData(),
+            'size': self.cb_size.currentData(),
+            'out_dir': self.fw_out.filePath(),
+            'marker': self.chk_marker.isChecked(),
+            'marker_color': self.btn_color.color().name(),
+            'marker_size': self.sp_msize.value(),
+            'mp4': self.chk_mp4.isChecked(),
+            'camera': self.cb_camera.currentData(),
+            'follow_km': self.sp_follow.value(),
+            'smooth': self.sp_smooth.value(),
+            'line_color': self.btn_line_color.color().name(),
+            'line_width': self.sp_line_width.value(),
+            'ghost': self.chk_ghost.isChecked(),
+            'dem_layer': self.cb_dem.currentLayer().id() if self.cb_dem.currentLayer() else '',
+            'margin_km': self.sp_margin.value(),
+            'texture_px': self.cb_tex.currentData(),
+            'detail_res': self.cb_detail.currentData(),
+            'vscale': self.sp_vscale.value(),
+            'cam_distance': self.sp_cam_dist.value(),
+            'cam_height': self.sp_cam_height.value(),
+            'lookahead': self.sp_lookahead.value(),
+            'clearance': self.sp_clear.value(),
+            'lens': self.sp_lens.value(),
+            'smooth3d': self.sp_smooth3d.value(),
+            'line_m': self.sp_line_m.value(),
+            'blender': self.fw_blender.filePath(),
+            'engine': self.cb_engine.currentData(),
+            'samples': self.sp_samples.value(),
+        }
+        for key, val in values.items():
+            s.setValue(SETTINGS + key, val)
+
+    def _load_settings(self):
+        s = QgsSettings()
+
+        def combo(cb, key, default):
+            idx = cb.findData(s.value(SETTINGS + key, default))
+            cb.setCurrentIndex(max(idx, 0))
+
+        combo(self.cb_mode, 'mode', 'zoom')
+        combo(self.cb_ease, 'easing', 'smooth')
+        combo(self.cb_size, 'size', DEFAULT_PRESET)
+        combo(self.cb_camera, 'camera', 'fit')
+        self.sp_fps.setValue(s.value(SETTINGS + 'fps', 25, type=int))
+        self.sp_dur.setValue(s.value(SETTINGS + 'duration', 6.0, type=float))
+        self.sp_hold0.setValue(s.value(SETTINGS + 'hold_start', 1.0, type=float))
+        self.sp_hold1.setValue(s.value(SETTINGS + 'hold_end', 1.5, type=float))
+        self.sp_end.setValue(s.value(SETTINGS + 'end_km', 3.0, type=float))
+        self.sp_follow.setValue(s.value(SETTINGS + 'follow_km', 5.0, type=float))
+        self.sp_smooth.setValue(s.value(SETTINGS + 'smooth', 1.0, type=float))
+        self.sp_line_width.setValue(s.value(SETTINGS + 'line_width', 6, type=int))
+        self.btn_line_color.setColor(QColor(s.value(SETTINGS + 'line_color', '#e31a1c')))
+        self.chk_ghost.setChecked(s.value(SETTINGS + 'ghost', True, type=bool))
+        out = s.value(SETTINGS + 'out_dir', '')
+        if out:
+            self.fw_out.setFilePath(out)
+        self.chk_marker.setChecked(s.value(SETTINGS + 'marker', False, type=bool))
+        self.btn_color.setColor(QColor(s.value(SETTINGS + 'marker_color', '#e31a1c')))
+        self.sp_msize.setValue(s.value(SETTINGS + 'marker_size', 28, type=int))
+        if self.chk_mp4.isEnabled():
+            self.chk_mp4.setChecked(s.value(SETTINGS + 'mp4', False, type=bool))
+        dem = QgsProject.instance().mapLayer(s.value(SETTINGS + 'dem_layer', '')) or self._guess_dem()
+        if dem is not None:
+            self.cb_dem.setLayer(dem)
+        self.sp_margin.setValue(s.value(SETTINGS + 'margin_km', 3.0, type=float))
+        self.cb_tex.setCurrentIndex(max(0, self.cb_tex.findData(
+            s.value(SETTINGS + 'texture_px', 8192, type=int))))
+        combo(self.cb_engine, 'engine', 'cycles')
+        self.cb_detail.setCurrentIndex(max(0, self.cb_detail.findData(
+            s.value(SETTINGS + 'detail_res', 1.5, type=float))))
+        self.sp_vscale.setValue(s.value(SETTINGS + 'vscale', 1.5, type=float))
+        self.sp_cam_dist.setValue(s.value(SETTINGS + 'cam_distance', 700, type=int))
+        self.sp_cam_height.setValue(s.value(SETTINGS + 'cam_height', 250, type=int))
+        self.sp_lookahead.setValue(s.value(SETTINGS + 'lookahead', 120, type=int))
+        self.sp_clear.setValue(s.value(SETTINGS + 'clearance', 100, type=int))
+        self.sp_lens.setValue(s.value(SETTINGS + 'lens', 24, type=int))
+        self.sp_smooth3d.setValue(s.value(SETTINGS + 'smooth3d', 1.5, type=float))
+        self.sp_line_m.setValue(s.value(SETTINGS + 'line_m', 20, type=int))
+        self.sp_samples.setValue(s.value(SETTINGS + 'samples', 32, type=int))
+        blender = s.value(SETTINGS + 'blender', '')
+        if blender:
+            self.fw_blender.setFilePath(blender)
+
+    # ------------------------------------------------------------- misc
+    def _warn(self, text):
+        QMessageBox.warning(self, self.tr('MapReel'), text)
+
+    def _cleanup(self):
+        if self.canvas.mapTool() is self.pick_tool:
+            self.canvas.unsetMapTool(self.pick_tool)
+        self._remove_canvas_items()
+        self._save_settings()
+
+    def closeEvent(self, event):
+        # Window close button: stop a running job instead of refusing to close
+        if self._running:
+            self._stop_all()
+        self._cleanup()
+        super().closeEvent(event)
+
+    def reject(self):
+        # Close button and Esc key
+        if self._running:
+            self._stop_all()
+        try:
+            self._cleanup()
+        finally:
+            super().reject()
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        self._fit_to_screen()
+        self._show_canvas_items()

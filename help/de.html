@@ -1,0 +1,168 @@
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; }
+  h1 { color: #b5121b; }
+  h2 { color: #333; border-bottom: 1px solid #ccc; margin-top: 18px; }
+  td, th { padding: 3px 8px; vertical-align: top; }
+  th { background: #eee; text-align: left; }
+  .tip { background: #fff7d6; padding: 6px; }
+  code { background: #f2f2f2; }
+</style>
+</head>
+<body>
+<h1>MapReel – Hilfe</h1>
+<p>MapReel erzeugt Kartenanimationen als Bildsequenz (PNG) und auf Wunsch als
+MP4-Video, z.B. für den Videoschnitt mit Kdenlive. Es gibt drei Modi:</p>
+<ul>
+  <li><a href="#zoom"><b>Zoom auf Punkt</b></a> – von einer Übersicht (z.B. ganzes Land) auf einen Punkt zoomen.</li>
+  <li><a href="#route"><b>Weg animieren</b></a> – eine Linie (z.B. GPX-Track) wird nach und nach gezeichnet.</li>
+  <li><a href="#flight"><b>3D-Flug (Blender)</b></a> – Verfolgungsflug über das Gelände hinter der wachsenden Spur.</li>
+</ul>
+<p><a href="#about">Über MapReel</a></p>
+<p>Jedes Bild wird in seinem eigenen Maßstab gerendert. Hintergrundkarten wie
+OpenStreetMap bleiben deshalb auf jeder Zoomstufe scharf. Gerendert werden alle
+Layer, die in der Karte sichtbar sind.</p>
+
+<h2>Plugin öffnen</h2>
+<p>Menü <b>Erweiterungen → MapReel</b> oder das Icon in der Erweiterungswerkzeugleiste.
+Ist die Werkzeugleiste zu schmal, liegt das Icon hinter dem Pfeil <b>»</b>.</p>
+
+<h2><a name="zoom">Modus „Zoom auf Punkt“</a></h2>
+<ol>
+  <li><b>Zielpunkt</b> festlegen:
+    <ul>
+      <li><b>Aus Auswahl übernehmen</b> – ausgewähltes Feature des aktiven Layers
+          (bei Linien/Flächen ein Punkt auf dem Objekt). Hat der Layer nur ein Feature,
+          muss nichts ausgewählt sein.</li>
+      <li><b>In Karte klicken</b> – Punkt direkt in der Karte anklicken.</li>
+    </ul>
+    Der Zielpunkt wird als rotes Kreuz in der Karte angezeigt.</li>
+  <li>Auf die gewünschte Übersicht zoomen und <b>Aktuelle Ansicht als Start</b> klicken.
+      Ohne diesen Schritt gilt die Kartenansicht beim Rendern als Start.</li>
+  <li><b>Endbreite</b> in km eingeben – die tatsächliche Breite des Bildausschnitts am Ende.
+      Alternativ auf die gewünschte Endansicht zoomen und <b>Aus aktueller Ansicht</b> klicken.</li>
+  <li>Animation und Ausgabe einstellen (siehe unten) und <b>Rendern</b> klicken.</li>
+</ol>
+<p>Der Zoom verläuft logarithmisch, wirkt also gleichmäßig schnell. Der Zielpunkt
+bleibt an seiner Bildposition und wandert erst zum Schluss in die Bildmitte.
+Mit <b>Umkehren (vom Punkt herauszoomen)</b> entsteht die umgekehrte Bewegung.</p>
+
+<h2><a name="route">Modus „Weg animieren“</a></h2>
+<ol>
+  <li>Oben bei <b>Modus</b> „Weg animieren“ wählen.</li>
+  <li>Im aktiven Layer die Linie(n) des Wegs auswählen und <b>Aus Auswahl übernehmen</b> klicken.
+    <ul>
+      <li>Mehrere Linien (z.B. Etappen) werden automatisch zu einem Weg verbunden.
+          Reihenfolge und Richtung ermittelt das Plugin selbst.</li>
+      <li>Lücken zwischen den Linien werden mit geraden Linien überbrückt und im Dialog angezeigt.</li>
+      <li>Der Weg wird zur Kontrolle rot in der Karte hervorgehoben.</li>
+    </ul></li>
+  <li>Läuft der Weg falsch herum: <b>Richtung umkehren</b>.</li>
+  <li><b>Kamera</b> wählen:
+    <ul>
+      <li><b>Ganzen Weg zeigen</b> – feste Ansicht, die Linie wächst darin. Die Karte wird
+          nur einmal gerendert: sehr schnell.</li>
+      <li><b>Dem Weg folgen</b> – die Kamera fährt mit der Spitze mit.
+          <b>Ausschnittsbreite</b> = sichtbare Breite in km,
+          <b>Kameraglättung</b> = Zeitspanne, über die die Bewegung gemittelt wird
+          (größer = ruhiger in Kurven).</li>
+    </ul></li>
+  <li><b>Linienstil</b> (Farbe, Breite) und <b>Ganzen Weg blass anzeigen</b> nach Wunsch einstellen.</li>
+  <li><b>Rendern</b> klicken.</li>
+</ol>
+<p class="tip">Für gleichmäßiges Tempo entlang des Wegs den <b>Verlauf</b> auf <b>Linear</b> stellen.</p>
+
+<h2><a name="flight">Modus „3D-Flug (Blender)“</a></h2>
+<p>Die Kamera fliegt hinter der Spitze der Spur über ein 3D-Gelände aus einem Höhenmodell (z.B. SRTM),
+die Karte liegt als Textur darauf. Gerendert wird mit <b>Blender</b> (Version 4.2 oder neuer, frei auf blender.org).</p>
+<ol>
+  <li>Oben bei <b>Modus</b> „3D-Flug (Blender)“ wählen.</li>
+  <li>Den Weg wie bei „Weg animieren“ mit <b>Aus Auswahl übernehmen</b> festlegen.</li>
+  <li><b>Höhenmodell</b> wählen (Rasterlayer, z.B. SRTM).</li>
+  <li><b>Umgebung</b>: wie viel Gelände um den Weg gezeigt wird. <b>Kartentextur</b>: Auflösung der Karte auf dem Gelände.
+      Als Textur dienen alle sichtbaren Layer außer Höhenmodell und Weg. <b>Detail entlang Weg</b>: zusätzliche, hochaufgelöste Kartenkacheln in einem Korridor um den Weg, wo die Kamera nah am Boden ist – macht den Vordergrund scharf (1,5 m pro Pixel ist ein guter Wert; feiner braucht mehr Exportzeit und Speicher).</li>
+  <li>Kamera einstellen: <b>Kameraabstand</b> und <b>Höhe</b> hinter dem Blickpunkt, <b>Vorausblick</b> (wie weit vor
+      der Spitze die Kamera hinschaut), <b>Bodenabstand</b> (die Kamera steigt vor Hängen rechtzeitig),
+      <b>Objektiv</b> (klein = Weitwinkel) und <b>Glättung</b> der Kamerabewegung.</li>
+  <li><b>Blender</b>: Programmdatei, wird automatisch gesucht. <b>Render-Engine</b>: Cycles (beste Qualität,
+      nutzt NVIDIA-Grafikkarten automatisch) oder Eevee (schnell, braucht eine Grafikkarte).</li>
+  <li><b>Rendern</b> klicken. Das Plugin exportiert Gelände und Textur und startet Blender im Hintergrund;
+      der Fortschritt erscheint im Dialog.</li>
+</ol>
+<p>Im Ausgabeordner liegen neben den Frames <code>scene.json</code>, <code>dem.npy</code>, <code>texture.png</code>,
+<code>blender_flight.py</code> und <code>blender.log</code>. Die Szene lässt sich auch von Hand rendern:
+<code>blender -b -P blender_flight.py -- scene.json</code>; mit <code>--save-blend</code> entsteht zusätzlich
+<code>flight.blend</code> zum Ansehen in Blender.</p>
+<p class="tip">Erst mit HD 1280×720, wenigen Samples und kurzer Dauer testen. Mit Cycles auf der CPU dauert ein
+Full-HD-Frame je nach Rechner mehrere Sekunden, mit einer Grafikkarte deutlich weniger.</p>
+
+<h2>Einstellungen Animation</h2>
+<table>
+  <tr><th>Einstellung</th><th>Bedeutung</th></tr>
+  <tr><td>Bilder/s</td><td>Bildrate. Muss zur Bildrate des Kdenlive-Projekts passen (meist 25).</td></tr>
+  <tr><td>Dauer</td><td>Dauer der Bewegung (Zoom bzw. Zeichnen des Wegs) in Sekunden.</td></tr>
+  <tr><td>Standbild Anfang / Ende</td><td>Sekunden ohne Bewegung vor bzw. nach der Animation.</td></tr>
+  <tr><td>Verlauf</td><td><b>Weich</b>/<b>Sehr weich</b>: sanftes Anfahren und Abbremsen.
+      <b>Linear</b>: gleichmäßiges Tempo.</td></tr>
+</table>
+
+<h2>Einstellungen Ausgabe</h2>
+<table>
+  <tr><th>Einstellung</th><th>Bedeutung</th></tr>
+  <tr><td>Auflösung</td><td>Bildgröße, z.B. Full HD 1920×1080 oder 4K.</td></tr>
+  <tr><td>Ordner</td><td>Zielordner für <code>frame_0000.png</code>, <code>frame_0001.png</code>, …
+      Vorhandene Frames im Ordner werden nach Rückfrage gelöscht.</td></tr>
+  <tr><td>Marker zeichnen</td><td>Zoom: Punkt am Zielpunkt. Weg: Punkt an der Spitze der Linie.
+      Farbe und Größe daneben.</td></tr>
+  <tr><td>Zusätzlich MP4 erzeugen</td><td>Erstellt <code>zoom.mp4</code> bzw. <code>route.mp4</code>
+      im selben Ordner. Benötigt <b>ffmpeg</b> (unter Linux: <code>sudo apt install ffmpeg</code>).</td></tr>
+</table>
+<p>Alle Einstellungen werden gespeichert und beim nächsten Öffnen wiederhergestellt.
+Mit <b>Abbrechen</b> wird ein laufender Vorgang gestoppt; die bis dahin geschriebenen Frames bleiben erhalten.</p>
+
+<h2>Verwendung in Kdenlive</h2>
+<ul>
+  <li><b>MP4:</b> <code>zoom.mp4</code> bzw. <code>route.mp4</code> einfach importieren.</li>
+  <li><b>Bildsequenz:</b> <i>Clip hinzufügen</i> → <code>frame_0000.png</code> wählen →
+      <b>Bildsequenz importieren</b> anhaken.</li>
+</ul>
+
+<h2>Tipps</h2>
+<ul>
+  <li><b>Quellenangabe:</b> Bei OpenStreetMap-Karten „© OpenStreetMap contributors“ im Video nennen.</li>
+  <li><b>Kachelserver:</b> Jeder Frame lädt Kacheln. Für viele oder lange Videos besser einen
+      eigenen Tile-Server oder einen Anbieter mit API-Key verwenden (OSM Tile Usage Policy).</li>
+  <li><b>Schnelle Vorschau:</b> Zuerst mit HD 1280×720 und kurzer Dauer testen, dann in voller Auflösung rendern.</li>
+  <li><b>Hochformat:</b> Für Social Media die Auflösung 1080×1920 wählen.</li>
+</ul>
+
+<h2>Probleme</h2>
+<table>
+  <tr><th>Problem</th><th>Lösung</th></tr>
+  <tr><td>Icon fehlt in der Werkzeugleiste</td><td>Auf <b>»</b> am Ende der Erweiterungswerkzeugleiste
+      klicken oder die Leiste verbreitern.</td></tr>
+  <tr><td>MP4-Option ist ausgegraut</td><td>ffmpeg ist nicht installiert oder nicht im PATH.</td></tr>
+  <tr><td>„Das ausgewählte Feature ist keine Linie“</td><td>Für „Weg animieren“ einen Linienlayer
+      im Layerbedienfeld aktivieren.</td></tr>
+  <tr><td>Weg springt zwischen Etappen</td><td>Nur die Linien des Wegs auswählen; bei Verzweigungen
+      ist die Reihenfolge nicht eindeutig.</td></tr>
+  <tr><td>Karte im Video leer oder unvollständig</td><td>Prüfen, ob die Layer in der Karte sichtbar sind
+      und der Kachelserver erreichbar ist.</td></tr>
+</table>
+<h2><a name="about">Über MapReel</a></h2>
+<table cellspacing="0">
+  <tr><td width="80"><img src="icon.png" width="64" height="64"></td>
+      <td><p><b>MapReel</b> – Erstellt Kartenanimationen für den Videoschnitt: Zoom auf einen Punkt, animierte Wege und 3D-Flüge über das Gelände.</p>
+      <table cellspacing="0">
+  <tr><td><b>Version</b></td><td>{{version}}</td></tr>
+  <tr><td><b>Autor</b></td><td>{{author}} &lt;<a href="mailto:{{email}}">{{email}}</a>&gt;</td></tr>
+  <tr><td><b>Lizenz</b></td><td>GNU GPL v2+ · Copyright 2026 {{author}}</td></tr>
+  <tr><td><b>Basiert auf</b></td><td>QGIS / PyQGIS, Blender, ffmpeg, NumPy</td></tr>
+      </table></td></tr>
+</table>
+<p>Dieses Programm ist freie Software; Sie können es unter den Bedingungen der <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html">GNU General Public License</a>, wie von der Free Software Foundation veröffentlicht, weitergeben und/oder verändern; entweder gemäß Version 2 der Lizenz oder (nach Ihrer Wahl) jeder späteren Version.</p>
+<p>Kartendaten und Höhenmodelle unterliegen den Lizenzen ihrer Anbieter, z.B. © OpenStreetMap-Mitwirkende (ODbL), SRTM: NASA/USGS. Bitte im Video angeben.</p>
+</body>
+</html>

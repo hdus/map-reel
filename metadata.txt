@@ -1,0 +1,108 @@
+[general]
+name=MapReel
+qgisMinimumVersion=3.22
+qgisMaximumVersion=4.99
+supportsQt6=True
+description=Renders zoom animations, animated routes and 3D flights over terrain as PNG sequence / MP4 (e.g. for Kdenlive)
+about=Zoom mode: pick a target point, take the current view as start, set the end width and render a smooth zoom. Route mode: pick a line (e.g. a GPX track) and draw it progressively, with the camera showing the whole route or following the head of the line. Every frame is rendered at its own scale, so XYZ basemaps like OpenStreetMap stay sharp. Optional marker, MP4 export via ffmpeg, translations de/fr/es. 3D flight mode: chase camera over terrain from an elevation model (e.g. SRTM) behind the growing trail, rendered with Blender 4.2+.
+version=0.9.6
+author=Dr. Horst Duester
+email=horst.duester@kappasys.ch
+homepage=https://kappasys.ch/mapreel/en/index.html
+repository=https://github.com/hdus/map-reel
+tracker=https://github.com/hdus/map-reel/issues
+tags=animation,video,zoom,route,gpx,track,3d,blender,srtm,export,kdenlive,openstreetmap
+category=Plugins
+icon=icon.svg
+experimental=False
+deprecated=False
+changelog=
+    0.9.6
+    - Windows and macOS: ffmpeg and Blender are also found outside PATH (Program Files, WinGet, Homebrew, /Applications); QGIS started from the desktop often has no terminal PATH
+    - macOS: Blender.app can be chosen directly, the program inside the bundle is used
+    0.9.5
+    - Source code moved to GitHub: repository and tracker in metadata.txt
+    - New README.md (features, requirements, installation, translations, development)
+    - Removed map_reel.pro: translations are updated with lupdate/lrelease on the listed sources, see README
+    - No longer experimental
+    - Homepage points to the English product page
+    0.9.4
+    - metadata.txt: homepage https://www.kappasys.ch/mapreel/ (product page in de/en/fr/es)
+    - Help: the About section links to the homepage
+    0.9.3
+    - Help: new About section (version, author, licence, credits for map and elevation data) in de/en/fr/es, linked at the top of the help page
+    - Version, author and e-mail in the About section are read from metadata.txt, so they always match the installed plugin
+    0.9.2
+    - 3D flight: rendering no longer slows down over time. The route line is built once as a static tube; a shader reveals it frame by frame instead of rebuilding a growing curve geometry for every frame
+    - Route line, ghost line and head marker cast no shadows
+    - Blender renders in chunks of 100 frames, each in a fresh process, so memory and GPU state cannot pile up in long renders; blender.log covers all chunks
+    0.9.1
+    - 3D flight: calm chase camera. The camera follows a smoothed rig line instead of every wiggle of the route; the look-at point may deviate from the route only so far that the head of the trail always stays in the picture (soft limit, no kinks)
+    - Smoothing length adapts to the flight speed; blender.log reports smoothing and allowed deviation
+    0.9.0
+    - Renamed from "Video Animator" to "MapReel" (package map_reel)
+    - Settings of "Video Animator" or "Zoom Video" are taken over automatically
+    0.8.0
+    - Renamed from "Zoom Video" to "Video Animator" (package video_animator), as the plugin now covers zoom, route and 3D flight animations
+    - Settings of the former Zoom Video plugin are taken over automatically
+    0.7.2
+    - Copyright and GPL (v2 or later) notice in all Python files
+    - metadata: author and email
+    0.7.1
+    - 3D flight: all frames rendered in one Blender animation call instead of one render call per frame (no slowdown over long animations, especially with Eevee)
+    - Cycles keeps scene data between frames (persistent data), about a third faster per frame
+    - Eevee uses the samples setting; blender.log shows render time and memory per frame
+    0.7.0
+    - Runs on QGIS 3 (Qt5) and QGIS 4 (Qt6): fully scoped Qt enums, QAction import for Qt5/Qt6, QGIS enums resolved with fallbacks (compat.py)
+    - metadata: qgisMaximumVersion 4.99, supportsQt6
+    0.6.0
+    - 3D flight: optional high-resolution detail texture tiles in a corridor along the route ("Detail along route", m per pixel) for a sharp foreground
+    - Blender: terrain split into an overview mesh and detail tile meshes; vertex normals from the global DEM, no shading seams between tiles
+    - Help and translations (de, fr, es) for the new option
+    0.5.7
+    - 3D flight: exact inverse UTM in numpy for elevation models in EPSG:4326 (no PROJ needed), fixes invalid transform 32632 -> 4326 in some installations
+    - Other DEM CRS: several transform variants are tried and logged; clear hint if none works
+    0.5.6
+    - 3D flight: DEM transform uses a CRS rebuilt from the layer's authid instead of the provider CRS
+    - dem_debug.txt: transform validity and short-circuit state
+    0.5.5
+    - 3D flight: working frame is the UTM zone of the route with an origin shift (replaces custom aeqd CRS that did not transform back to the DEM CRS)
+    - Abort with a clear message if a transform leaves coordinates unchanged
+    0.5.4
+    - 3D flight: DEM diagnostics written to dem_debug.txt and included in export errors
+    - Multi-band rasters (map layers) refused as elevation model
+    - Elevation model preselected by layer name (srtm, dem, dtm, ...)
+    0.5.3
+    - 3D flight: DEM read as one block from the provider and resampled bilinearly with numpy (fixes "Unsupported DEM data type: UnknownDataType")
+    0.5.2
+    - 3D flight: DEM export without osgeo bindings (fixes "Unhandled version of GDALRasterIOExtraArg"); any raster layer usable as elevation model
+    0.5.1
+    - Dialog fits on small screens: settings in a scroll area, info line, progress bar and buttons always visible
+    - Dialog height limited to 90 percent of the screen and kept on screen when switching modes
+    0.5.0
+    - New mode "3D flight (Blender)": chase camera over terrain from an elevation model (e.g. SRTM) behind the growing trail
+    - Export of terrain grid, map texture from visible layers, route and scene.json; Blender script copied to the output folder
+    - Blender: terrain mesh with draped texture, growing trail, head marker, faint full route, chase camera with look-ahead, smoothed heading and terrain clearance; Cycles (GPU when available) or Eevee
+    - Asynchronous export and Blender process with progress in the dialog, blender.log in the output folder
+    - Help and translations (de, fr, es) for the new mode
+    0.4.0
+    - Integrated help in German, English, French and Spanish (language follows QGIS)
+    - Help button in the dialog and Help entry in the plugin menu
+    0.3.1
+    - Route mode: several selected lines are joined into one route (automatic order and direction, gaps bridged with straight lines)
+    - Number of joined lines and bridged gaps shown in the dialog
+    0.3.0
+    - New mode "Animate route": a line (e.g. GPX track) is drawn progressively with optional head marker
+    - Camera shows the whole route (single map render) or follows the head with view width and smoothing
+    - Line colour and width, faint full route, reverse direction, route preview on the map canvas
+    - Renderer: per-frame overlay, map image reused for unchanged extents, frame loop via event loop (no deep recursion on long holds)
+    0.2.1
+    - Cancel and Close buttons fixed: Cancel resets the dialog immediately, Close/Esc stop a running job instead of being blocked
+    - ffmpeg start failures handled
+    0.2.0
+    - Menu entry moved from the Web menu to the Plugins menu
+    - English as base language with translations (de, fr, es)
+    0.1.0
+    - Initial version: smooth zoom from an overview to a target point as PNG sequence
+    - Target from selected feature or map click, start view from the map canvas, end width in km
+    - Logarithmic zoom with easing, hold frames, reverse mode, optional marker, MP4 export via ffmpeg

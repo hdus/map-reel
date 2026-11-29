@@ -1,0 +1,166 @@
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; }
+  h1 { color: #b5121b; }
+  h2 { color: #333; border-bottom: 1px solid #ccc; margin-top: 18px; }
+  td, th { padding: 3px 8px; vertical-align: top; }
+  th { background: #eee; text-align: left; }
+  .tip { background: #fff7d6; padding: 6px; }
+  code { background: #f2f2f2; }
+</style>
+</head>
+<body>
+<h1>MapReel – Ayuda</h1>
+<p>MapReel crea animaciones de mapas como secuencia de imágenes (PNG) y, opcionalmente,
+como vídeo MP4, p. ej. para la edición con Kdenlive. Hay tres modos:</p>
+<ul>
+  <li><a href="#zoom"><b>Zoom a un punto</b></a> – acercar desde una vista general (p. ej. un país entero) a un punto.</li>
+  <li><a href="#route"><b>Animar ruta</b></a> – una línea (p. ej. un track GPX) se dibuja progresivamente.</li>
+  <li><a href="#flight"><b>Vuelo 3D (Blender)</b></a> – vuelo de persecución sobre el terreno detrás del trazo que crece.</li>
+</ul>
+<p><a href="#about">Acerca de MapReel</a></p>
+<p>Cada fotograma se renderiza a su propia escala, por lo que los mapas base como OpenStreetMap
+se mantienen nítidos en todos los niveles de zoom. Se renderizan todas las capas visibles en el mapa.</p>
+
+<h2>Abrir el complemento</h2>
+<p>Menú <b>Complementos → MapReel</b> o el icono en la barra de herramientas de complementos.
+Si la barra es demasiado estrecha, el icono está oculto tras la flecha <b>»</b>.</p>
+
+<h2><a name="zoom">Modo «Zoom a un punto»</a></h2>
+<ol>
+  <li>Definir el <b>Punto de destino</b>:
+    <ul>
+      <li><b>Desde la selección</b> – objeto seleccionado de la capa activa (en líneas/polígonos, un punto
+          sobre el objeto). Si la capa solo tiene un objeto, no hace falta seleccionar nada.</li>
+      <li><b>Clic en el mapa</b> – hacer clic directamente en el punto del mapa.</li>
+    </ul>
+    El punto de destino se muestra como una cruz roja en el mapa.</li>
+  <li>Acercar a la vista general deseada y pulsar <b>Vista actual como inicio</b>.
+      Sin este paso se usa como inicio la vista del mapa al renderizar.</li>
+  <li>Introducir el <b>Ancho final</b> en km – el ancho real del área visible al final.
+      O acercar a la vista final deseada y pulsar <b>Desde la vista actual</b>.</li>
+  <li>Ajustar la animación y la salida (ver abajo) y pulsar <b>Renderizar</b>.</li>
+</ol>
+<p>El zoom es logarítmico, por lo que su velocidad parece constante. El punto de destino mantiene
+su posición en la imagen y solo llega al centro al final. <b>Invertir (alejar desde el punto)</b>
+produce el movimiento contrario.</p>
+
+<h2><a name="route">Modo «Animar ruta»</a></h2>
+<ol>
+  <li>Elegir <b>Animar ruta</b> en <b>Modo</b>, arriba.</li>
+  <li>Seleccionar la(s) línea(s) de la ruta en la capa activa y pulsar <b>Desde la selección</b>.
+    <ul>
+      <li>Varias líneas (p. ej. etapas) se unen automáticamente en una sola ruta.
+          El orden y la dirección los determina el complemento.</li>
+      <li>Los huecos entre líneas se salvan con líneas rectas y se indican en el diálogo.</li>
+      <li>La ruta se resalta en rojo en el mapa para comprobarla.</li>
+    </ul></li>
+  <li>Si la ruta va en sentido contrario: <b>Invertir dirección</b>.</li>
+  <li>Elegir la <b>Cámara</b>:
+    <ul>
+      <li><b>Mostrar toda la ruta</b> – vista fija, la línea crece dentro de ella. El mapa se renderiza
+          una sola vez: muy rápido.</li>
+      <li><b>Seguir la ruta</b> – la cámara se mueve con la punta de la línea.
+          <b>Ancho de vista</b> = ancho visible en km,
+          <b>Suavizado de cámara</b> = intervalo en el que se promedia el movimiento
+          (mayor = más tranquilo en las curvas).</li>
+    </ul></li>
+  <li>Ajustar el <b>Estilo de línea</b> (color, grosor) y <b>Mostrar toda la ruta atenuada</b> según se desee.</li>
+  <li>Pulsar <b>Renderizar</b>.</li>
+</ol>
+<p class="tip">Para una velocidad constante a lo largo de la ruta, poner la <b>Progresión</b> en <b>Lineal</b>.</p>
+
+<h2><a name="flight">Modo «Vuelo 3D (Blender)»</a></h2>
+<p>La cámara vuela detrás de la punta del trazo sobre un terreno 3D creado a partir de un modelo de elevación
+(p. ej. SRTM), con el mapa aplicado encima. El render lo hace <b>Blender</b> (versión 4.2 o posterior, gratis en blender.org).</p>
+<ol>
+  <li>Elegir <b>Vuelo 3D (Blender)</b> en <b>Modo</b>.</li>
+  <li>Definir la ruta con <b>Desde la selección</b> como en «Animar ruta».</li>
+  <li>Elegir el <b>Modelo de elevación</b> (capa ráster, p. ej. SRTM).</li>
+  <li><b>Entorno</b>: cuánto terreno se muestra alrededor de la ruta. <b>Textura del mapa</b>: resolución del mapa
+      sobre el terreno. Todas las capas visibles salvo el modelo de elevación y la ruta se usan como textura. <b>Detalle a lo largo de la ruta</b>: teselas de mapa adicionales de alta resolución en un corredor alrededor de la ruta, donde la cámara está cerca del suelo; mantiene nítido el primer plano (1,5 m por píxel es un buen valor; más fino requiere más tiempo y memoria).</li>
+  <li>Ajustar la cámara: <b>Distancia de cámara</b> y <b>altura</b> detrás del punto observado, <b>Anticipación</b>
+      (a qué distancia delante de la punta mira la cámara), <b>margen al suelo</b> (la cámara sube a tiempo ante
+      pendientes), <b>Objetivo</b> (pequeño = gran angular) y <b>suavizado</b> del movimiento.</li>
+  <li><b>Blender</b>: ejecutable, se busca automáticamente. <b>Motor de render</b>: Cycles (mejor calidad, usa
+      tarjetas NVIDIA automáticamente) o Eevee (rápido, necesita tarjeta gráfica).</li>
+  <li>Pulsar <b>Renderizar</b>. El complemento exporta terreno y textura e inicia Blender en segundo plano;
+      el progreso se muestra en el diálogo.</li>
+</ol>
+<p>Además de los fotogramas, la carpeta de salida contiene <code>scene.json</code>, <code>dem.npy</code>, <code>texture.png</code>,
+<code>blender_flight.py</code> y <code>blender.log</code>. La escena también se puede renderizar a mano:
+<code>blender -b -P blender_flight.py -- scene.json</code>; con <code>--save-blend</code> se escribe además
+<code>flight.blend</code> para verla en Blender.</p>
+<p class="tip">Probar primero con HD 1280×720, pocas muestras y una duración corta. Con Cycles en la CPU un
+fotograma Full HD tarda varios segundos según el equipo, mucho menos con tarjeta gráfica.</p>
+
+<h2>Ajustes de animación</h2>
+<table>
+  <tr><th>Ajuste</th><th>Significado</th></tr>
+  <tr><td>Fotogramas/s</td><td>Velocidad de fotogramas. Debe coincidir con la del proyecto de Kdenlive (normalmente 25).</td></tr>
+  <tr><td>Duración</td><td>Duración del movimiento (zoom o dibujo de la ruta) en segundos.</td></tr>
+  <tr><td>Imagen fija al inicio / al final</td><td>Segundos sin movimiento antes / después de la animación.</td></tr>
+  <tr><td>Progresión</td><td><b>Suave</b>/<b>Muy suave</b>: aceleración y frenado progresivos.
+      <b>Lineal</b>: velocidad constante.</td></tr>
+</table>
+
+<h2>Ajustes de salida</h2>
+<table>
+  <tr><th>Ajuste</th><th>Significado</th></tr>
+  <tr><td>Resolución</td><td>Tamaño de imagen, p. ej. Full HD 1920×1080 o 4K.</td></tr>
+  <tr><td>Carpeta</td><td>Carpeta de destino para <code>frame_0000.png</code>, <code>frame_0001.png</code>, …
+      Los fotogramas existentes en la carpeta se eliminan tras confirmación.</td></tr>
+  <tr><td>Dibujar marcador</td><td>Zoom: punto en el punto de destino. Ruta: punto en la punta de la línea.
+      Color y tamaño al lado.</td></tr>
+  <tr><td>Crear también MP4</td><td>Crea <code>zoom.mp4</code> o <code>route.mp4</code> en la misma
+      carpeta. Requiere <b>ffmpeg</b> (en Linux: <code>sudo apt install ffmpeg</code>).</td></tr>
+</table>
+<p>Todos los ajustes se guardan y se restauran la próxima vez que se abre el diálogo.
+<b>Cancelar</b> detiene el proceso en curso; los fotogramas ya escritos se conservan.</p>
+
+<h2>Uso en Kdenlive</h2>
+<ul>
+  <li><b>MP4:</b> importar simplemente <code>zoom.mp4</code> o <code>route.mp4</code>.</li>
+  <li><b>Secuencia de imágenes:</b> <i>Añadir clip</i> → elegir <code>frame_0000.png</code> →
+      marcar <b>Importar secuencia de imágenes</b>.</li>
+</ul>
+
+<h2>Consejos</h2>
+<ul>
+  <li><b>Atribución:</b> con mapas de OpenStreetMap, indicar «© colaboradores de OpenStreetMap» en el vídeo.</li>
+  <li><b>Servidores de teselas:</b> cada fotograma carga teselas. Para muchos vídeos o vídeos largos, usar
+      un servidor de teselas propio o un proveedor con clave API (política de uso de teselas de OSM).</li>
+  <li><b>Vista previa rápida:</b> probar primero con HD 1280×720 y una duración corta, luego renderizar a resolución completa.</li>
+  <li><b>Vertical:</b> elegir 1080×1920 para redes sociales.</li>
+</ul>
+
+<h2>Problemas</h2>
+<table>
+  <tr><th>Problema</th><th>Solución</th></tr>
+  <tr><td>Falta el icono en la barra de herramientas</td><td>Pulsar <b>»</b> al final de la barra de
+      complementos o ensanchar la barra.</td></tr>
+  <tr><td>La opción MP4 está desactivada</td><td>ffmpeg no está instalado o no está en el PATH.</td></tr>
+  <tr><td>«El objeto seleccionado no es una línea.»</td><td>Para «Animar ruta», activar una capa de
+      líneas en el panel de capas.</td></tr>
+  <tr><td>La ruta salta entre etapas</td><td>Seleccionar solo las líneas de la ruta; en las bifurcaciones
+      el orden es ambiguo.</td></tr>
+  <tr><td>Mapa vacío o incompleto en el vídeo</td><td>Comprobar que las capas son visibles en el mapa
+      y que el servidor de teselas es accesible.</td></tr>
+</table>
+<h2><a name="about">Acerca de MapReel</a></h2>
+<table cellspacing="0">
+  <tr><td width="80"><img src="icon.png" width="64" height="64"></td>
+      <td><p><b>MapReel</b> – Crea animaciones de mapas para la edición de vídeo: zoom a un punto, rutas animadas y vuelos 3D sobre el terreno.</p>
+      <table cellspacing="0">
+  <tr><td><b>Versión</b></td><td>{{version}}</td></tr>
+  <tr><td><b>Autor</b></td><td>{{author}} &lt;<a href="mailto:{{email}}">{{email}}</a>&gt;</td></tr>
+  <tr><td><b>Licencia</b></td><td>GNU GPL v2+ · Copyright 2026 {{author}}</td></tr>
+  <tr><td><b>Hecho con</b></td><td>QGIS / PyQGIS, Blender, ffmpeg, NumPy</td></tr>
+      </table></td></tr>
+</table>
+<p>Este programa es software libre; puede redistribuirlo y/o modificarlo bajo los términos de la <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html">GNU General Public License</a> publicada por la Free Software Foundation; ya sea la versión 2 de la licencia o (a su elección) cualquier versión posterior.</p>
+<p>Los datos de mapa y los modelos de elevación están sujetos a las licencias de sus proveedores, p. ej. © colaboradores de OpenStreetMap (ODbL), SRTM: NASA/USGS. Cítelos en su vídeo.</p>
+</body>
+</html>

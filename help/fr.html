@@ -1,0 +1,168 @@
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  body { font-family: sans-serif; }
+  h1 { color: #b5121b; }
+  h2 { color: #333; border-bottom: 1px solid #ccc; margin-top: 18px; }
+  td, th { padding: 3px 8px; vertical-align: top; }
+  th { background: #eee; text-align: left; }
+  .tip { background: #fff7d6; padding: 6px; }
+  code { background: #f2f2f2; }
+</style>
+</head>
+<body>
+<h1>MapReel – Aide</h1>
+<p>MapReel crée des animations cartographiques sous forme de séquence d'images (PNG) et,
+en option, de vidéo MP4, p. ex. pour le montage avec Kdenlive. Trois modes sont disponibles :</p>
+<ul>
+  <li><a href="#zoom"><b>Zoom vers un point</b></a> – zoomer d'une vue d'ensemble (p. ex. un pays entier) vers un point.</li>
+  <li><a href="#route"><b>Animer un itinéraire</b></a> – une ligne (p. ex. une trace GPX) est dessinée progressivement.</li>
+  <li><a href="#flight"><b>Vol 3D (Blender)</b></a> – vol de poursuite au-dessus du terrain derrière la trace qui se construit.</li>
+</ul>
+<p><a href="#about">À propos de MapReel</a></p>
+<p>Chaque image est rendue à sa propre échelle : les fonds de carte comme OpenStreetMap restent
+nets à chaque niveau de zoom. Toutes les couches visibles dans la carte sont rendues.</p>
+
+<h2>Ouvrir l'extension</h2>
+<p>Menu <b>Extensions → MapReel</b> ou l'icône dans la barre d'outils des extensions. Si la barre
+est trop étroite, l'icône se trouve derrière la flèche <b>»</b>.</p>
+
+<h2><a name="zoom">Mode « Zoom vers un point »</a></h2>
+<ol>
+  <li>Définir le <b>Point cible</b> :
+    <ul>
+      <li><b>Depuis la sélection</b> – entité sélectionnée de la couche active (pour les lignes/polygones,
+          un point sur l'entité). Si la couche ne contient qu'une entité, aucune sélection n'est nécessaire.</li>
+      <li><b>Cliquer sur la carte</b> – cliquer directement le point dans la carte.</li>
+    </ul>
+    Le point cible est affiché par une croix rouge dans la carte.</li>
+  <li>Zoomer sur la vue d'ensemble souhaitée et cliquer sur <b>Vue actuelle comme départ</b>.
+      Sans cette étape, la vue au moment du rendu sert de départ.</li>
+  <li>Saisir la <b>Largeur finale</b> en km – la largeur réelle de la zone visible à la fin.
+      Ou zoomer sur la vue finale souhaitée et cliquer sur <b>Depuis la vue actuelle</b>.</li>
+  <li>Régler l'animation et la sortie (voir ci-dessous) puis cliquer sur <b>Générer</b>.</li>
+</ol>
+<p>Le zoom est logarithmique, sa vitesse paraît donc constante. Le point cible garde sa position
+dans l'image et ne rejoint le centre qu'à la fin. <b>Inverser (dézoomer depuis le point)</b>
+produit le mouvement inverse.</p>
+
+<h2><a name="route">Mode « Animer un itinéraire »</a></h2>
+<ol>
+  <li>Choisir <b>Animer un itinéraire</b> dans <b>Mode</b> en haut.</li>
+  <li>Sélectionner la ou les lignes de l'itinéraire dans la couche active et cliquer sur
+      <b>Depuis la sélection</b>.
+    <ul>
+      <li>Plusieurs lignes (p. ex. des étapes) sont reliées automatiquement en un seul itinéraire.
+          L'ordre et le sens sont déterminés par l'extension.</li>
+      <li>Les écarts entre les lignes sont comblés par des lignes droites et indiqués dans la boîte de dialogue.</li>
+      <li>L'itinéraire est surligné en rouge dans la carte pour contrôle.</li>
+    </ul></li>
+  <li>Si l'itinéraire va dans le mauvais sens : <b>Inverser le sens</b>.</li>
+  <li>Choisir la <b>Caméra</b> :
+    <ul>
+      <li><b>Afficher tout l'itinéraire</b> – vue fixe, la ligne s'y dessine. La carte n'est rendue
+          qu'une seule fois : très rapide.</li>
+      <li><b>Suivre l'itinéraire</b> – la caméra suit la tête de la ligne.
+          <b>Largeur de vue</b> = largeur visible en km,
+          <b>Lissage caméra</b> = durée sur laquelle le mouvement est lissé
+          (plus grand = plus calme dans les virages).</li>
+    </ul></li>
+  <li>Régler le <b>Style de ligne</b> (couleur, épaisseur) et
+      <b>Afficher tout l'itinéraire en transparence</b> selon vos besoins.</li>
+  <li>Cliquer sur <b>Générer</b>.</li>
+</ol>
+<p class="tip">Pour une vitesse constante le long de l'itinéraire, régler la <b>Progression</b> sur <b>Linéaire</b>.</p>
+
+<h2><a name="flight">Mode « Vol 3D (Blender) »</a></h2>
+<p>La caméra suit la tête de la trace au-dessus d'un terrain 3D issu d'un modèle numérique (p. ex. SRTM),
+la carte étant plaquée dessus. Le rendu est fait par <b>Blender</b> (version 4.2 ou plus récente, gratuit sur blender.org).</p>
+<ol>
+  <li>Choisir <b>Vol 3D (Blender)</b> dans <b>Mode</b>.</li>
+  <li>Définir l'itinéraire avec <b>Depuis la sélection</b> comme pour « Animer un itinéraire ».</li>
+  <li>Choisir le <b>Modèle de terrain</b> (couche raster, p. ex. SRTM).</li>
+  <li><b>Environs</b> : terrain affiché autour de l'itinéraire. <b>Texture de carte</b> : résolution de la carte
+      sur le terrain. Toutes les couches visibles sauf le modèle de terrain et l'itinéraire servent de texture. <b>Détail le long de l'itinéraire</b> : tuiles de carte haute résolution supplémentaires dans un couloir autour de l'itinéraire, là où la caméra est proche du sol – garde le premier plan net (1,5 m par pixel est une bonne valeur ; plus fin demande plus de temps et de mémoire).</li>
+  <li>Régler la caméra : <b>Distance caméra</b> et <b>hauteur</b> derrière le point visé, <b>Anticipation</b>
+      (distance devant la tête que vise la caméra), <b>marge au sol</b> (la caméra monte à temps devant les pentes),
+      <b>Objectif</b> (petit = grand angle) et <b>lissage</b> du mouvement.</li>
+  <li><b>Blender</b> : exécutable, trouvé automatiquement. <b>Moteur de rendu</b> : Cycles (meilleure qualité,
+      utilise automatiquement les cartes NVIDIA) ou Eevee (rapide, nécessite une carte graphique).</li>
+  <li>Cliquer sur <b>Générer</b>. L'extension exporte terrain et texture et lance Blender en arrière-plan ;
+      la progression s'affiche dans la boîte de dialogue.</li>
+</ol>
+<p>Outre les images, le dossier de sortie contient <code>scene.json</code>, <code>dem.npy</code>, <code>texture.png</code>,
+<code>blender_flight.py</code> et <code>blender.log</code>. La scène peut aussi être rendue à la main :
+<code>blender -b -P blender_flight.py -- scene.json</code> ; <code>--save-blend</code> écrit en plus
+<code>flight.blend</code> pour l'examiner dans Blender.</p>
+<p class="tip">Tester d'abord en HD 1280×720, avec peu d'échantillons et une durée courte. Avec Cycles sur le CPU,
+une image Full HD prend plusieurs secondes selon l'ordinateur, beaucoup moins avec une carte graphique.</p>
+
+<h2>Paramètres d'animation</h2>
+<table>
+  <tr><th>Paramètre</th><th>Signification</th></tr>
+  <tr><td>Images/s</td><td>Fréquence d'images. Doit correspondre à celle du projet Kdenlive (souvent 25).</td></tr>
+  <tr><td>Durée</td><td>Durée du mouvement (zoom ou tracé de l'itinéraire) en secondes.</td></tr>
+  <tr><td>Image fixe au début / à la fin</td><td>Secondes sans mouvement avant / après l'animation.</td></tr>
+  <tr><td>Progression</td><td><b>Doux</b>/<b>Très doux</b> : accélération et freinage progressifs.
+      <b>Linéaire</b> : vitesse constante.</td></tr>
+</table>
+
+<h2>Paramètres de sortie</h2>
+<table>
+  <tr><th>Paramètre</th><th>Signification</th></tr>
+  <tr><td>Résolution</td><td>Taille de l'image, p. ex. Full HD 1920×1080 ou 4K.</td></tr>
+  <tr><td>Dossier</td><td>Dossier cible pour <code>frame_0000.png</code>, <code>frame_0001.png</code>, …
+      Les images existantes du dossier sont supprimées après confirmation.</td></tr>
+  <tr><td>Dessiner un marqueur</td><td>Zoom : point au point cible. Itinéraire : point en tête de ligne.
+      Couleur et taille à côté.</td></tr>
+  <tr><td>Créer aussi un MP4</td><td>Crée <code>zoom.mp4</code> ou <code>route.mp4</code> dans le même
+      dossier. Nécessite <b>ffmpeg</b> (sous Linux : <code>sudo apt install ffmpeg</code>).</td></tr>
+</table>
+<p>Tous les paramètres sont enregistrés et restaurés à la prochaine ouverture.
+<b>Annuler</b> arrête le traitement en cours ; les images déjà écrites sont conservées.</p>
+
+<h2>Utilisation dans Kdenlive</h2>
+<ul>
+  <li><b>MP4 :</b> importer simplement <code>zoom.mp4</code> ou <code>route.mp4</code>.</li>
+  <li><b>Séquence d'images :</b> <i>Ajouter un clip</i> → choisir <code>frame_0000.png</code> →
+      cocher <b>Importer une séquence d'images</b>.</li>
+</ul>
+
+<h2>Conseils</h2>
+<ul>
+  <li><b>Attribution :</b> avec les cartes OpenStreetMap, mentionner « © les contributeurs d'OpenStreetMap » dans la vidéo.</li>
+  <li><b>Serveurs de tuiles :</b> chaque image charge des tuiles. Pour de nombreuses ou longues vidéos,
+      utiliser votre propre serveur de tuiles ou un fournisseur avec clé API (politique d'utilisation des tuiles OSM).</li>
+  <li><b>Aperçu rapide :</b> tester d'abord en HD 1280×720 avec une durée courte, puis générer en pleine résolution.</li>
+  <li><b>Format portrait :</b> choisir 1080×1920 pour les réseaux sociaux.</li>
+</ul>
+
+<h2>Problèmes</h2>
+<table>
+  <tr><th>Problème</th><th>Solution</th></tr>
+  <tr><td>L'icône manque dans la barre d'outils</td><td>Cliquer sur <b>»</b> à la fin de la barre
+      d'outils des extensions ou élargir la barre.</td></tr>
+  <tr><td>L'option MP4 est grisée</td><td>ffmpeg n'est pas installé ou pas dans le PATH.</td></tr>
+  <tr><td>« L'entité sélectionnée n'est pas une ligne. »</td><td>Pour « Animer un itinéraire »,
+      activer une couche de lignes dans le panneau Couches.</td></tr>
+  <tr><td>L'itinéraire saute entre les étapes</td><td>Sélectionner uniquement les lignes de l'itinéraire ;
+      aux bifurcations, l'ordre est ambigu.</td></tr>
+  <tr><td>Carte vide ou incomplète dans la vidéo</td><td>Vérifier que les couches sont visibles dans
+      la carte et que le serveur de tuiles est accessible.</td></tr>
+</table>
+<h2><a name="about">À propos de MapReel</a></h2>
+<table cellspacing="0">
+  <tr><td width="80"><img src="icon.png" width="64" height="64"></td>
+      <td><p><b>MapReel</b> – Crée des animations cartographiques pour le montage vidéo : zoom sur un point, itinéraires animés et vols 3D au-dessus du terrain.</p>
+      <table cellspacing="0">
+  <tr><td><b>Version</b></td><td>{{version}}</td></tr>
+  <tr><td><b>Auteur</b></td><td>{{author}} &lt;<a href="mailto:{{email}}">{{email}}</a>&gt;</td></tr>
+  <tr><td><b>Licence</b></td><td>GNU GPL v2+ · Copyright 2026 {{author}}</td></tr>
+  <tr><td><b>Réalisé avec</b></td><td>QGIS / PyQGIS, Blender, ffmpeg, NumPy</td></tr>
+      </table></td></tr>
+</table>
+<p>Ce programme est un logiciel libre ; vous pouvez le redistribuer et/ou le modifier selon les termes de la <a href="https://www.gnu.org/licenses/old-licenses/gpl-2.0.html">GNU General Public License</a> telle que publiée par la Free Software Foundation ; soit la version 2 de la licence, soit (à votre choix) toute version ultérieure.</p>
+<p>Les données cartographiques et les modèles de terrain sont soumis aux licences de leurs fournisseurs, p. ex. © contributeurs OpenStreetMap (ODbL), SRTM : NASA/USGS. Veuillez les citer dans votre vidéo.</p>
+</body>
+</html>
