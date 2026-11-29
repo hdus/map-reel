@@ -36,6 +36,7 @@ import time
 
 import bpy
 import numpy as np
+from mathutils import Matrix
 
 # ------------------------------------------------------------------ args
 argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
@@ -111,7 +112,17 @@ n_hold0 = int(round(ANI.get('hold_start', 0) * fps))
 n_move = max(2, int(round(ANI['duration'] * fps)))
 n_hold1 = int(round(ANI.get('hold_end', 0) * fps))
 N = n_hold0 + n_move + n_hold1
-scene.frame_start, scene.frame_end = 0, N - 1      # frame i -> frame_%04d.png
+# Optional intro: the plugin renders a 2D zoom from far away onto the start
+# of the route and cross-fades into this render. Blender then starts with
+# the camera straight above the start point (north up, showing `width`
+# metres of ground), holds for the cross-fade and descends into the chase
+# position before the flight begins.
+INTRO = S.get('intro') or None
+N_FADE = int(INTRO['fade_frames']) if INTRO else 0
+N_DESC = int(INTRO['descent_frames']) if INTRO else 0
+N_PRE = N_FADE + N_DESC
+NT = N_PRE + N                                      # frames rendered by Blender
+scene.frame_start, scene.frame_end = 0, NT - 1     # frame i -> frame_%04d.png
 scene.render.fps = fps
 
 
@@ -474,26 +485,88 @@ log('camera rig: smoothing {:.0f} m, max. deviation {:.0f} m'.format(sigma, max_
 
 cam_data = bpy.data.cameras.new('camera')
 cam_data.lens = float(CAM.get('lens', 28))
+cam_data.sensor_fit = 'AUTO'                     # 36 mm across the larger image side
 cam_data.clip_start = 1.0
 cam_data.clip_end = float(max(xmax - xmin, ymax - ymin) * 3)
 cam = bpy.data.objects.new('camera', cam_data)
+cam.rotation_mode = 'QUATERNION'
 scene.collection.objects.link(cam)
 scene.camera = cam
-target = bpy.data.objects.new('target', None)
-scene.collection.objects.link(target)
-con = cam.constraints.new('TRACK_TO')
-con.target = target
-con.track_axis = 'TRACK_NEGATIVE_Z'
-con.up_axis = 'UP_Y'
 
 hx, hy = along(dists)
 hz = height(hx, hy) + float(STY.get('line_lift', 3.0)) + line_w * 1.2   # marker sits on the line
-for i in range(N):
+up = np.tile([0.0, 0.0, 1.0], (N, 1))
+
+
+def nadir_height(ground_width):
+    """Camera height above the ground at which a straight-down view shows
+    ground_width metres across the image (Blender sensor fit AUTO)."""
+    w_px, h_px = OUT['size']
+    lens = float(CAM.get('lens', 28))
+    across = ground_width if w_px >= h_px else ground_width * h_px / float(w_px)
+    return across * lens / 36.0
+
+
+if INTRO:
+    sx, sy = float(hx[0]), float(hy[0])
+    sz = float(height(sx, sy))
+    z_top = sz + nadir_height(float(INTRO['width']))
+    t = np.linspace(0.0, 1.0, max(N_DESC, 2))[:N_DESC] if N_DESC else np.zeros(0)
+    e = t * t * t * (t * (t * 6 - 15) + 10)                  # smoother step
+    # height on a log scale (feels like a steady zoom), position and look-at linear in e
+    zref = min(sz, float(cz[0])) - 50.0
+    dz = np.exp(np.log(z_top - zref) + (np.log(max(float(cz[0]) - zref, 1.0)) - np.log(z_top - zref)) * e)
+    icx, icy = sx + (cx[0] - sx) * e, sy + (cy[0] - sy) * e
+    icz = zref + dz
+    for f in (0.0, 0.5):                                     # keep the clearance on the way down
+        gz = height(icx + (tx[0] - icx) * f, icy + (ty[0] - icy) * f)
+        icz = np.maximum(icz, gz + clear)
+    itx, ity, itz = sx + (tx[0] - sx) * e, sy + (ty[0] - sy) * e, sz + (tz[0] - sz) * e
+    # image "up": north at the start, turning to the flight heading while tilting
+    h0 = float(np.arctan2(np.sin(hdg[0]), np.cos(hdg[0])))
+    ang = h0 * e
+    iup = np.column_stack([(1 - e) * np.sin(ang), (1 - e) * np.cos(ang), e])
+    # hold straight above the start point during the cross-fade
+    cx = np.concatenate([np.full(N_FADE, sx), icx, cx])
+    cy = np.concatenate([np.full(N_FADE, sy), icy, cy])
+    cz = np.concatenate([np.full(N_FADE, z_top), icz, cz])
+    tx = np.concatenate([np.full(N_FADE, sx), itx, tx])
+    ty = np.concatenate([np.full(N_FADE, sy), ity, ty])
+    tz = np.concatenate([np.full(N_FADE, sz), itz, tz])
+    up = np.concatenate([np.tile([0.0, 1.0, 0.0], (N_FADE, 1)), iup, up])
+    dists = np.concatenate([np.zeros(N_PRE), dists])
+    hx = np.concatenate([np.full(N_PRE, hx[0]), hx])
+    hy = np.concatenate([np.full(N_PRE, hy[0]), hy])
+    hz = np.concatenate([np.full(N_PRE, hz[0]), hz])
+    log('intro: {} fade + {} descent frames from {:.0f} m above the start'.format(
+        N_FADE, N_DESC, z_top - sz))
+
+
+def look_quaternion(eye, at, up_):
+    """Camera rotation looking from eye to at, image up as close to up_ as
+    possible (the camera looks along its local -Z, local +Y is up)."""
+    f = np.asarray(at, float) - np.asarray(eye, float)
+    f /= max(np.linalg.norm(f), 1e-9)
+    r = np.cross(f, up_)
+    if np.linalg.norm(r) < 1e-9:                                 # up parallel to view: any right
+        r = np.cross(f, [0.0, 1.0, 0.0] if abs(f[1]) < 0.9 else [1.0, 0.0, 0.0])
+    r /= np.linalg.norm(r)
+    u = np.cross(r, f)
+    m = Matrix(((r[0], u[0], -f[0]), (r[1], u[1], -f[1]), (r[2], u[2], -f[2])))
+    return m.to_quaternion()
+
+
+prev = None
+for i in range(NT):
     fr = i
     cam.location = (cx[i], cy[i], cz[i])
     cam.keyframe_insert('location', frame=fr)
-    target.location = (tx[i], ty[i], tz[i])
-    target.keyframe_insert('location', frame=fr)
+    q = look_quaternion((cx[i], cy[i], cz[i]), (tx[i], ty[i], tz[i]), up[i])
+    if prev is not None and prev.dot(q) < 0:                    # no flips between keys
+        q.negate()
+    cam.rotation_quaternion = q
+    cam.keyframe_insert('rotation_quaternion', frame=fr)
+    prev = q
     trail_reveal.outputs[0].default_value = float(dists[i]) + 0.5
     trail_reveal.outputs[0].keyframe_insert('default_value', frame=fr)
     if head is not None:
@@ -571,8 +644,8 @@ if SAVE_BLEND:
 # One animation render call: Blender keeps the scene loaded between frames.
 # (A render call per frame rebuilds the scene each time and, with Eevee,
 # gets slower and slower.) Progress is reported from render handlers.
-first, last = FRAME_RANGE or (1, N)            # 1-based on the command line
-first, last = max(1, first), min(N, last)
+first, last = FRAME_RANGE or (1, NT)           # 1-based on the command line
+first, last = max(1, first), min(NT, last)
 scene.frame_start, scene.frame_end = first - 1, last - 1
 scene.render.filepath = os.path.join(out_dir, 'frame_')
 scene.render.use_file_extension = True
@@ -599,13 +672,13 @@ def _pre(sc, *_):
 
 
 def _written(sc, *_):
-    log('frame {}/{} {:.2f} s, memory {} MB'.format(sc.frame_current + 1, N,
+    log('frame {}/{} {:.2f} s, memory {} MB'.format(sc.frame_current + 1, NT,
                                                     time.time() - _t['frame'], rss_mb()))
 
 
 bpy.app.handlers.render_pre.append(_pre)
 bpy.app.handlers.render_write.append(_written)
-log('rendering frames {}..{} of {} ({}x{}, {} fps)'.format(first, last, N, *OUT['size'], fps))
+log('rendering frames {}..{} of {} ({}x{}, {} fps)'.format(first, last, NT, *OUT['size'], fps))
 t_all = time.time()
 bpy.ops.render.render(animation=True)
 log('done: {} frames in {:.1f} s'.format(last - first + 1, time.time() - t_all))

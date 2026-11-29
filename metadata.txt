@@ -5,7 +5,7 @@ qgisMaximumVersion=4.99
 supportsQt6=True
 description=Renders zoom animations, animated routes and 3D flights over terrain as PNG sequence / MP4 (e.g. for Kdenlive)
 about=Zoom mode: pick a target point, take the current view as start, set the end width and render a smooth zoom. Route mode: pick a line (e.g. a GPX track) and draw it progressively, with the camera showing the whole route or following the head of the line. Every frame is rendered at its own scale, so XYZ basemaps like OpenStreetMap stay sharp. Optional marker, MP4 export via ffmpeg, translations de/fr/es. 3D flight mode: chase camera over terrain from an elevation model (e.g. SRTM) behind the growing trail, rendered with Blender 4.2+.
-version=0.9.9
+version=0.10.0
 author=Dr. Horst Duester
 email=horst.duester@kappasys.ch
 homepage=https://kappasys.ch/mapreel/en/index.html
@@ -17,6 +17,11 @@ icon=icon.svg
 experimental=False
 deprecated=False
 changelog=
+    0.10.0
+    - 3D flight: optional intro. A 2D map zoom from far away (e.g. 800 km) onto the start of the route cross-fades into the 3D terrain seen straight down; the camera then turns and descends into the chase position and the flight begins. One continuous frame sequence and MP4
+    - The zoom is rendered in the UTM frame of the terrain, so its last picture matches the first 3D picture (north up, same ground width)
+    - Camera rotation is now keyframed directly instead of a track-to constraint (identical flight, allows the straight-down view)
+    - Dialog title shows the plugin version
     0.9.9
     - New icon: film reel with a map as its face and a large location pin
     0.9.8

@@ -344,14 +344,17 @@ def texture_settings(layers, frame, edge_bounds, tex_px, background=None):
     return ms
 
 
-def write_scene(out_dir, vertex_bounds, texture_bounds, local_route, params, tiles=None):
-    """scene.json + copy of the Blender script."""
+def write_scene(out_dir, vertex_bounds, texture_bounds, local_route, params, tiles=None, intro=None):
+    """scene.json + copy of the Blender script. intro: None or
+    {'width': m, 'fade_frames': n, 'descent_frames': n}. Returns the number
+    of frames Blender renders."""
     scene = {
         'dem': {'file': 'dem.npy', 'bounds': list(vertex_bounds),
                 'vertical_scale': params['vertical_scale']},
         'texture': {'file': 'texture.png', 'bounds': list(texture_bounds)},
         'route': [list(c) for c in local_route],
         'tiles': tiles,
+        'intro': intro,
         'animation': {'fps': params['fps'], 'duration': params['duration'],
                       'hold_start': params['hold_start'], 'hold_end': params['hold_end'],
                       'easing': params['easing']},
@@ -371,8 +374,21 @@ def write_scene(out_dir, vertex_bounds, texture_bounds, local_route, params, til
     shutil.copy(os.path.join(HERE, BLENDER_SCRIPT), os.path.join(out_dir, BLENDER_SCRIPT))
     fps = params['fps']
     # same frame count as blender_flight.py computes it
-    return (int(round(params['hold_start'] * fps)) + max(2, int(round(params['duration'] * fps)))
-            + int(round(params['hold_end'] * fps)))
+    pre = (intro['fade_frames'] + intro['descent_frames']) if intro else 0
+    return pre + (int(round(params['hold_start'] * fps)) + max(2, int(round(params['duration'] * fps)))
+                  + int(round(params['hold_end'] * fps)))
+
+
+def intro_width(start, vertex_bounds, aspect, limit):
+    """Ground width (m) of the straight-down view above the route start
+    that still lies completely on the terrain: the 2D zoom ends with this
+    width and Blender starts with it. aspect = image height / width."""
+    x0, y0 = start
+    xmin, ymin, xmax, ymax = vertex_bounds
+    half_w = max(0.0, min(x0 - xmin, xmax - x0))
+    half_h = max(0.0, min(y0 - ymin, ymax - y0))
+    width = 0.85 * min(2.0 * half_w, 2.0 * half_h / aspect)
+    return max(200.0, min(width, limit))
 
 
 def blender_args(out_dir, first=None, last=None):

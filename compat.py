@@ -23,7 +23,7 @@ is resolved once here: the scoped / new name first, the old one as fallback.
 from qgis.core import Qgis
 from qgis.gui import QgsFileWidget, QgsVertexMarker
 from qgis.PyQt.QtCore import QProcess, Qt
-from qgis.PyQt.QtGui import QPainter
+from qgis.PyQt.QtGui import QImage, QPainter
 from qgis.PyQt.QtWidgets import QDialogButtonBox, QFrame, QMessageBox, QStyle
 
 try:                                    # Qt6: QAction lives in QtGui
@@ -71,6 +71,7 @@ ROUND_CAP = qenum(Qt, 'PenCapStyle.RoundCap')
 ROUND_JOIN = qenum(Qt, 'PenJoinStyle.RoundJoin')
 ANTIALIAS = qenum(QPainter, 'RenderHint.Antialiasing')
 ICON_HELP = qenum(QStyle, 'StandardPixmap.SP_DialogHelpButton')
+IMG_ARGB32 = qenum(QImage, 'Format.Format_ARGB32')
 
 # QGIS
 FILE_GET_DIR = qenum(QgsFileWidget, 'StorageMode.GetDirectory')

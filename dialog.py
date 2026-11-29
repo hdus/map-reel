@@ -43,7 +43,7 @@ from .compat import (FILE_GET_DIR, FILE_GET_FILE, FRAME_NONE, GEOM_LINE, GEOM_PO
                      MSG_YES, PROC_FAILED_TO_START, PROC_NOT_RUNNING, ROLE_ACTION, ROLE_HELP,
                      ROLE_REJECT, SCROLL_OFF, raster_layer_filter)
 from .flight3d.runner import FlightRunner
-from .help import show_help
+from .help import plugin_metadata, show_help
 from .renderer import FrameRenderer
 from .tools import find_blender, find_ffmpeg, resolve_program
 
@@ -74,7 +74,8 @@ class MapReelDialog(QDialog):
         super().__init__(parent or iface.mainWindow())
         self.iface = iface
         self.canvas = iface.mapCanvas()
-        self.setWindowTitle(self.tr('MapReel'))
+        version = plugin_metadata().get('version', '')
+        self.setWindowTitle('MapReel {}'.format(version).strip())
 
         self.target = None        # QgsPointXY in EPSG:3857
         self.start_view = None    # (cx, cy, width, height) in EPSG:3857
@@ -363,6 +364,32 @@ class MapReelDialog(QDialog):
         fl.addRow(self.tr('Lens:'), row)
         self.sp_line_m = mspin(1, 2000, 20, self.tr('Width of the route line in the terrain'))
         fl.addRow(self.tr('Line width:'), self.sp_line_m)
+
+        # intro: 2D zoom from far away onto the start, then the camera descends into the flight
+        self.chk_intro = QCheckBox(self.tr('First zoom in from far away to the start of the route'))
+        self.chk_intro.setToolTip(self.tr('A map zoom from an overview (e.g. the whole country) onto '
+                                          'the start point; it cross-fades into a view straight down '
+                                          'in 3D, from which the camera descends into the flight.'))
+        fl.addRow(self.tr('Intro:'), self.chk_intro)
+        self.sp_intro_w = self._kmspin(800.0)
+        self.sp_intro_w.setRange(5.0, 5000.0)
+        self.sp_intro_w.setDecimals(0)
+        self.sp_intro_w.setToolTip(self.tr('Width of the map at the beginning of the zoom'))
+        self.sp_intro_dur = self._dspin(1, 60, 6.0, ' s')
+        self.sp_intro_dur.setToolTip(self.tr('Duration of the zoom'))
+        self.sp_descent = self._dspin(0.5, 30, 4.0, ' s')
+        self.sp_descent.setToolTip(self.tr('Duration of the descent from the view straight down '
+                                           'into the chase position'))
+        row = QHBoxLayout()
+        row.addWidget(self.sp_intro_w)
+        row.addWidget(QLabel(self.tr('zoom')))
+        row.addWidget(self.sp_intro_dur)
+        row.addWidget(QLabel(self.tr('descent')))
+        row.addWidget(self.sp_descent)
+        self.lbl_intro = QLabel(self.tr('Start width:'))
+        fl.addRow(self.lbl_intro, row)
+        self.chk_intro.toggled.connect(self._on_intro_toggled)
+        self._on_intro_toggled(False)
 
         self.fw_blender = QgsFileWidget()
         self.fw_blender.setStorageMode(FILE_GET_FILE)
@@ -785,6 +812,12 @@ class MapReelDialog(QDialog):
             'size': (width, height),
             'engine': self.cb_engine.currentData(),
             'samples': self.sp_samples.value(),
+            'intro': self.chk_intro.isChecked(),
+            'intro_width': self.sp_intro_w.value() * 1000.0,
+            'intro_seconds': self.sp_intro_dur.value(),
+            'descent_seconds': self.sp_descent.value(),
+            'line_px': self.sp_line_width.value(),
+            'marker_px': self.sp_msize.value(),
         }
         self._save_settings()
         self._mp4_name = 'flight.mp4'
@@ -929,6 +962,10 @@ class MapReelDialog(QDialog):
             'blender': self.fw_blender.filePath(),
             'engine': self.cb_engine.currentData(),
             'samples': self.sp_samples.value(),
+            'intro': self.chk_intro.isChecked(),
+            'intro_km': self.sp_intro_w.value(),
+            'intro_seconds': self.sp_intro_dur.value(),
+            'descent_seconds': self.sp_descent.value(),
         }
         for key, val in values.items():
             s.setValue(SETTINGS + key, val)
@@ -980,12 +1017,20 @@ class MapReelDialog(QDialog):
         self.sp_smooth3d.setValue(s.value(SETTINGS + 'smooth3d', 1.5, type=float))
         self.sp_line_m.setValue(s.value(SETTINGS + 'line_m', 20, type=int))
         self.sp_samples.setValue(s.value(SETTINGS + 'samples', 32, type=int))
+        self.chk_intro.setChecked(s.value(SETTINGS + 'intro', False, type=bool))
+        self.sp_intro_w.setValue(s.value(SETTINGS + 'intro_km', 800.0, type=float))
+        self.sp_intro_dur.setValue(s.value(SETTINGS + 'intro_seconds', 6.0, type=float))
+        self.sp_descent.setValue(s.value(SETTINGS + 'descent_seconds', 4.0, type=float))
         blender = s.value(SETTINGS + 'blender', '')
         if blender and resolve_program(blender):      # a saved path that still exists
             self.fw_blender.setFilePath(blender)
         self._check_blender()
 
     # ------------------------------------------------------------- misc
+    def _on_intro_toggled(self, on):
+        for w in (self.sp_intro_w, self.sp_intro_dur, self.sp_descent, self.lbl_intro):
+            w.setEnabled(bool(on))
+
     def _check_blender(self, *_args):
         """Red field and a visible hint while no usable Blender is set."""
         ok = bool(resolve_program(self.fw_blender.filePath()))

@@ -22,12 +22,18 @@ render job, Blender runs as a QProcess; progress is parsed from its output.
 import math
 import os
 import re
+import shutil
 
 from qgis.core import QgsMapRendererParallelJob
 from qgis.PyQt.QtCore import QObject, QProcess, pyqtSignal
+from qgis.PyQt.QtGui import QColor, QImage, QPainter
 
-from ..compat import PROC_FAILED_TO_START, PROC_MERGED, PROC_NOT_RUNNING
+from ..animation import compute_frames
+from ..compat import IMG_ARGB32, PROC_FAILED_TO_START, PROC_MERGED, PROC_NOT_RUNNING
+from ..renderer import FrameRenderer
 from . import exporter
+
+INTRO_DIR = 'intro'
 
 FRAME_RE = re.compile(r'\[map-reel\] frame (\d+)/(\d+)')
 
@@ -66,6 +72,9 @@ class FlightRunner(QObject):
         self._tile_done = []      # [{'tx', 'ty', 'file'}, ...]
         self._tile_cells = 0
         self._tile_total = 0
+        self._intro = None        # {'width', 'fade_frames', 'descent_frames'} for Blender
+        self._intro_frames = 0    # frames of the 2D zoom
+        self._renderer = None
 
     # -- public -----------------------------------------------------------
     def start(self):
@@ -97,6 +106,8 @@ class FlightRunner(QObject):
         self._cancelled = True
         if self._job is not None:
             self._job.cancelWithoutBlocking()
+        if self._renderer is not None:
+            self._renderer.cancel()
         if self._proc is not None and self._proc.state() != PROC_NOT_RUNNING:
             self._proc.kill()
 
@@ -130,7 +141,10 @@ class FlightRunner(QObject):
         if self._cancelled:
             return
         if not self._tiles:
-            self._start_blender()
+            if self.params.get('intro'):
+                self._start_intro()
+            else:
+                self._start_blender()
             return
         (tx, ty), bounds = self._tiles[0]
         done = self._tile_total - len(self._tiles)
@@ -155,13 +169,92 @@ class FlightRunner(QObject):
         self._tile_done.append({'tx': tx, 'ty': ty, 'file': rel})
         self._next_tile()
 
+    # -- intro: 2D zoom from far away onto the start of the route ---------
+    def _start_intro(self):
+        p = self.params
+        fps = p['fps']
+        width_px, height_px = p['size']
+        aspect = height_px / float(width_px)
+        far = float(p['intro_width'])
+        ground_w = exporter.intro_width(self._local_route[0], self._vertex_bounds, aspect, 0.5 * far)
+        ox, oy = self._frame.origin
+        sx, sy = self._local_route[0][0] + ox, self._local_route[0][1] + oy
+        fade = max(1, int(round(p.get('intro_fade', 0.6) * fps)))
+        # The zoom works in the UTM frame of the terrain, so its last picture
+        # matches Blender's first one (straight down, north up, same width).
+        extents = compute_frames(start=(sx, sy, far), target=(sx, sy), end_width=ground_w,
+                                 aspect=aspect, fps=fps, seconds=p['intro_seconds'],
+                                 hold_start=p.get('intro_hold', 1.0), hold_end=fade / float(fps),
+                                 easing='smooth')
+        fade = min(fade, len(extents))
+        self._intro_frames = len(extents)
+        self._intro = {'width': ground_w, 'fade_frames': fade,
+                       'descent_frames': max(1, int(round(p['descent_seconds'] * fps)))}
+        style = {'line_color': QColor(p['line_color']), 'line_width': p.get('line_px', 6),
+                 'marker_color': QColor(p['marker_color']),
+                 'marker_size': p.get('marker_px', 28) if p['marker'] else 0}
+        if p['ghost']:
+            style['ghost'] = [(x + ox, y + oy) for x, y in self._local_route]
+        overlays = [{'point': (sx, sy)}] * len(extents) if p['marker'] else None
+        intro_dir = os.path.join(self.out_dir, INTRO_DIR)
+        shutil.rmtree(intro_dir, ignore_errors=True)
+        os.makedirs(intro_dir)
+        self.status.emit(self.tr('Rendering the zoom to the start ({} frames) …').format(len(extents)))
+        self._renderer = FrameRenderer(layers=self.tex_layers, crs=self._frame.crs,
+                                       size=(width_px, height_px), frames=extents, out_dir=intro_dir,
+                                       background=self.background, overlays=overlays, style=style,
+                                       parent=self)
+        self._renderer.progress.connect(self.progress)
+        self._renderer.finished.connect(self._on_intro)
+        self._renderer.start()
+
+    def _on_intro(self, ok, msg):
+        self._renderer = None
+        if self._cancelled:
+            return
+        if not ok:
+            self.finished.emit(False, msg)
+            return
+        self._start_blender()
+
+    def _compose_intro(self):
+        """Put the 2D zoom in front of the Blender frames and cross-fade the
+        last zoom frames into the first (still) Blender frames. Result: one
+        sequence frame_0000.png … in the output folder."""
+        fade = self._intro['fade_frames']
+        offset = self._intro_frames - fade
+        intro_dir = os.path.join(self.out_dir, INTRO_DIR)
+
+        def out(i):
+            return os.path.join(self.out_dir, 'frame_{:04d}.png'.format(i))
+
+        def zoom(i):
+            return os.path.join(intro_dir, 'frame_{:04d}.png'.format(i))
+
+        if offset > 0:                                   # make room: shift Blender frames
+            for j in range(self._total - 1, -1, -1):
+                os.replace(out(j), out(j + offset))
+        for i in range(offset):
+            os.replace(zoom(i), out(i))
+        for j in range(fade):
+            base = QImage(zoom(offset + j)).convertToFormat(IMG_ARGB32)
+            top = QImage(out(offset + j))
+            p = QPainter(base)
+            p.setOpacity((j + 1) / float(fade + 1))
+            p.drawImage(0, 0, top)
+            p.end()
+            if not base.save(out(offset + j), 'PNG'):
+                raise OSError('could not write ' + out(offset + j))
+        shutil.rmtree(intro_dir, ignore_errors=True)
+        return offset + self._total
+
     # -- Blender ----------------------------------------------------------
     def _start_blender(self):
         tiles = None
         if self._tile_done:
             tiles = {'cells': self._tile_cells, 'detail': self._tile_done}
         self._total = exporter.write_scene(self.out_dir, self._vertex_bounds, self._edge_bounds,
-                                           self._local_route, self.params, tiles)
+                                           self._local_route, self.params, tiles, self._intro)
         # Blender renders in chunks, each in a fresh process: whatever a long
         # render accumulates (memory, GPU state) is released regularly.
         self._chunks = exporter.frame_chunks(self._total)
@@ -216,7 +309,15 @@ class FlightRunner(QObject):
                 self._run_chunk()
                 return
             self._close_log()
-            self.finished.emit(True, self.tr('{} frames written').format(self._total))
+            total = self._total
+            if self._intro:
+                try:
+                    total = self._compose_intro()
+                except OSError as exc:
+                    self.finished.emit(False, self.tr('Could not join the zoom and the flight: {}')
+                                       .format(exc))
+                    return
+            self.finished.emit(True, self.tr('{} frames written').format(total))
         else:
             self._close_log()
             tail = '\n'.join(self._log[-15:])

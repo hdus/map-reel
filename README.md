@@ -15,7 +15,7 @@ Product page with example videos and the full help in four languages:
 |---|---|
 | **Zoom to point** | Smooth zoom from the current map view to a point you click in the map. Every frame is rendered at its own scale, so XYZ basemaps such as OpenStreetMap stay sharp. |
 | **Animate route** | Draws a line (e.g. a GPX track) progressively. Several selected lines are chained into one route. The camera shows the whole route or follows the head of the line. |
-| **3D flight** | Chase camera behind the growing trail over an elevation model (e.g. SRTM), rendered with Blender in the background. The QGIS map is draped on the terrain, with sharp detail tiles along the route and a calm camera that evens out a restless track. |
+| **3D flight** | Chase camera behind the growing trail over an elevation model (e.g. SRTM), rendered with Blender in the background. The QGIS map is draped on the terrain, with sharp detail tiles along the route and a calm camera that evens out a restless track. Optional intro: a map zoom from far away onto the start that cross-fades into the 3D flight. |
 
 - Output: PNG frames plus optional MP4 (ffmpeg), resolutions up to 4K
 - Ease-in/ease-out, optional marker, line style, faint preview of the whole route
