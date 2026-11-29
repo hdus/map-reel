@@ -1,8 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <rect x="4" y="10" width="48" height="36" rx="3" fill="#cfe3c4" stroke="#3a5a2a" stroke-width="2.5"/>
-  <path d="M8 38 L20 24 L30 32 L40 20 L48 28" fill="none" stroke="#7aa0c8" stroke-width="3"/>
-  <circle cx="30" cy="28" r="9" fill="none" stroke="#e31a1c" stroke-width="2.5" stroke-dasharray="3 2"/>
-  <circle cx="30" cy="28" r="3.5" fill="#e31a1c"/>
-  <circle cx="44" cy="44" r="11" fill="#ffffff" fill-opacity="0.6" stroke="#222" stroke-width="3.5"/>
-  <line x1="52" y1="52" x2="60" y2="60" stroke="#222" stroke-width="5" stroke-linecap="round"/>
+  <defs>
+    <linearGradient id="map" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e2efd9"/><stop offset="1" stop-color="#9fca8c"/></linearGradient>
+    <linearGradient id="pin" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff3355"/><stop offset="1" stop-color="#b8001f"/></linearGradient>
+    <clipPath id="disc"><circle cx="26" cy="26" r="23.5"/></clipPath>
+  </defs>
+  <!-- reel whose face is a map -->
+  <circle cx="26" cy="26" r="23.5" fill="url(#map)"/>
+  <g clip-path="url(#disc)">
+    <path d="M0 40 C14 34 22 44 40 36 S56 30 60 34 V60 H0Z" fill="#7fb4dc"/>
+    <g fill="none" stroke="#6f9a5c" stroke-width="1"><path d="M6 14 C16 8 30 10 42 6"/><path d="M4 22 C18 16 32 18 48 12"/></g>
+  </g>
+  <circle cx="26.00" cy="13.40" r="4.8" fill="#1b1b1b"/><circle cx="37.98" cy="22.11" r="4.8" fill="#1b1b1b"/><circle cx="33.41" cy="36.19" r="4.8" fill="#1b1b1b"/><circle cx="18.59" cy="36.19" r="4.8" fill="#1b1b1b"/><circle cx="14.02" cy="22.11" r="4.8" fill="#1b1b1b"/>
+  <circle cx="26" cy="26" r="4.3" fill="#555"/>
+  <circle cx="26" cy="26" r="1.7" fill="#111"/>
+  <circle cx="26" cy="26" r="23.5" fill="none" stroke="#1b1b1b" stroke-width="3"/>
+  <circle cx="26" cy="26" r="25.4" fill="none" stroke="#9a9a9a" stroke-width=".9"/>
+  <!-- location pin -->
+  <path d="M47 26 c-8.8 0 -14 6.4 -14 13.2 c0 10 14 22.8 14 22.8 s14 -12.8 14 -22.8 c0 -6.8 -5.2 -13.2 -14 -13.2z" fill="url(#pin)" stroke="#fff" stroke-width="2"/>
+  <circle cx="47" cy="39.5" r="5" fill="#fff"/>
 </svg>

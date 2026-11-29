@@ -5,7 +5,7 @@ qgisMaximumVersion=4.99
 supportsQt6=True
 description=Renders zoom animations, animated routes and 3D flights over terrain as PNG sequence / MP4 (e.g. for Kdenlive)
 about=Zoom mode: pick a target point, take the current view as start, set the end width and render a smooth zoom. Route mode: pick a line (e.g. a GPX track) and draw it progressively, with the camera showing the whole route or following the head of the line. Every frame is rendered at its own scale, so XYZ basemaps like OpenStreetMap stay sharp. Optional marker, MP4 export via ffmpeg, translations de/fr/es. 3D flight mode: chase camera over terrain from an elevation model (e.g. SRTM) behind the growing trail, rendered with Blender 4.2+.
-version=0.9.6
+version=0.9.9
 author=Dr. Horst Duester
 email=horst.duester@kappasys.ch
 homepage=https://kappasys.ch/mapreel/en/index.html
@@ -17,6 +17,14 @@ icon=icon.svg
 experimental=False
 deprecated=False
 changelog=
+    0.9.9
+    - New icon: film reel with a map as its face and a large location pin
+    0.9.8
+    - New icon: film reel with a film strip showing a map and the red route
+    0.9.7
+    - Missing ffmpeg: visible hint under the MP4 option with a link to ffmpeg.org (the PNG frames are still written)
+    - Missing Blender: the Blender field is marked red and a hint with a link to blender.org appears in the 3D flight settings; it disappears as soon as a valid program is chosen
+    - A saved Blender path that no longer exists no longer replaces an automatically found Blender
     0.9.6
     - Windows and macOS: ffmpeg and Blender are also found outside PATH (Program Files, WinGet, Homebrew, /Applications); QGIS started from the desktop often has no terminal PATH
     - macOS: Blender.app can be chosen directly, the program inside the bundle is used
