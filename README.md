@@ -4,10 +4,10 @@
 animations as a PNG sequence and MP4, ready for Kdenlive, Shotcut, DaVinci
 Resolve or any other video editor.
 
-![3D flight rendered with MapReel](https://www.kappasys.ch/mapreel/media/poster.jpg)
+![3D flight rendered with MapReel](https://kappasys.ch/mapreel/media/poster.jpg)
 
 Product page with example videos and the full help in four languages:
-<https://www.kappasys.ch/mapreel/>
+<https://kappasys.ch/mapreel/en/index.html>
 
 ## Features
 
@@ -34,12 +34,9 @@ Product page with example videos and the full help in four languages:
 
 ## Installation
 
-1. Download the ZIP from the [product page](https://www.kappasys.ch/mapreel/).
+1. Download the ZIP from the [product page](https://kappasys.ch/mapreel/en/index.html).
 2. In QGIS: *Plugins → Manage and Install Plugins → Install from ZIP*.
 3. MapReel appears in the *Plugins* menu and the plugins toolbar.
-
-MapReel is currently marked as experimental: enable *Show also experimental
-plugins* in the plugin manager settings.
 
 For development, link or clone the repository into your QGIS profile as
 `python/plugins/map_reel`, e.g. on Linux:

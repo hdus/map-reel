@@ -47,6 +47,19 @@ from .help import show_help
 from .renderer import FrameRenderer
 from .tools import find_blender, find_ffmpeg, resolve_program
 
+FFMPEG_URL = 'https://ffmpeg.org/download.html'
+BLENDER_URL = 'https://www.blender.org/download/'
+
+
+def hint_label(html):
+    """Red-bordered hint with clickable links (opened in the browser)."""
+    lbl = QLabel(html)
+    lbl.setWordWrap(True)
+    lbl.setOpenExternalLinks(True)
+    lbl.setStyleSheet('QLabel { color: #a00018; border-left: 3px solid #d0021b; padding-left: 6px; }')
+    return lbl
+
+
 MERC = QgsCoordinateReferenceSystem('EPSG:3857')
 WGS84 = QgsCoordinateReferenceSystem('EPSG:4326')
 SETTINGS = 'map_reel/'
@@ -249,13 +262,18 @@ class MapReelDialog(QDialog):
         row.addWidget(self.sp_msize)
         self.chk_mp4 = QCheckBox(self.tr('Also create MP4 (ffmpeg)'))
         self.ffmpeg_exe = find_ffmpeg()
+        self.lbl_ffmpeg = hint_label(
+            self.tr('ffmpeg was not found, MP4 export is off; the PNG frames are still written. '
+                    'Install ffmpeg (<a href="{}">ffmpeg.org</a>) and restart QGIS.').format(FFMPEG_URL))
         if not self.ffmpeg_exe:
             self.chk_mp4.setEnabled(False)
-            self.chk_mp4.setToolTip(self.tr('ffmpeg not found in PATH'))
+            self.chk_mp4.setToolTip(self.tr('ffmpeg not found'))
+        self.lbl_ffmpeg.setVisible(not self.ffmpeg_exe)
         fl.addRow(self.tr('Resolution:'), self.cb_size)
         fl.addRow(self.tr('Folder:'), self.fw_out)
         fl.addRow('', row)
         fl.addRow('', self.chk_mp4)
+        fl.addRow('', self.lbl_ffmpeg)
         lay.addWidget(g)
 
         self.lbl_info = QLabel()
@@ -351,6 +369,13 @@ class MapReelDialog(QDialog):
         self.fw_blender.setFilePath(find_blender())
         self.fw_blender.setToolTip(self.tr('Blender executable (version 4.2 or newer)'))
         fl.addRow(self.tr('Blender:'), self.fw_blender)
+        self.lbl_blender = hint_label(
+            self.tr('Blender was not found. The 3D flight needs Blender 4.2 or newer: '
+                    '<a href="{}">download it from blender.org</a>, install it and choose the '
+                    'program file here.').format(BLENDER_URL))
+        fl.addRow('', self.lbl_blender)
+        self.fw_blender.fileChanged.connect(self._check_blender)
+        self._check_blender()
         self.cb_engine = QComboBox()
         self.cb_engine.addItem(self.tr('Cycles (best quality, GPU if available)'), 'cycles')
         self.cb_engine.addItem(self.tr('Eevee (fast, needs a graphics card)'), 'eevee')
@@ -956,10 +981,17 @@ class MapReelDialog(QDialog):
         self.sp_line_m.setValue(s.value(SETTINGS + 'line_m', 20, type=int))
         self.sp_samples.setValue(s.value(SETTINGS + 'samples', 32, type=int))
         blender = s.value(SETTINGS + 'blender', '')
-        if blender:
+        if blender and resolve_program(blender):      # a saved path that still exists
             self.fw_blender.setFilePath(blender)
+        self._check_blender()
 
     # ------------------------------------------------------------- misc
+    def _check_blender(self, *_args):
+        """Red field and a visible hint while no usable Blender is set."""
+        ok = bool(resolve_program(self.fw_blender.filePath()))
+        self.fw_blender.lineEdit().setStyleSheet('' if ok else 'border: 2px solid #d0021b;')
+        self.lbl_blender.setVisible(not ok)
+
     def _warn(self, text):
         QMessageBox.warning(self, self.tr('MapReel'), text)
 
