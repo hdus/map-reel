@@ -115,12 +115,14 @@ N = n_hold0 + n_move + n_hold1
 # Optional intro: the plugin renders a 2D zoom from far away onto the start
 # of the route and cross-fades into this render. Blender then starts with
 # the camera straight above the start point (north up, showing `width`
-# metres of ground), holds for the cross-fade and descends into the chase
-# position before the flight begins.
+# metres of ground) and holds it for the cross-fade. The descent overlaps
+# the beginning of the flight: the camera glides from the view straight
+# down onto the moving chase camera and merges with it, so there is no
+# stop between descent and flight.
 INTRO = S.get('intro') or None
 N_FADE = int(INTRO['fade_frames']) if INTRO else 0
-N_DESC = int(INTRO['descent_frames']) if INTRO else 0
-N_PRE = N_FADE + N_DESC
+N_DESC = min(int(INTRO['descent_frames']), N) if INTRO else 0
+N_PRE = N_FADE
 NT = N_PRE + N                                      # frames rendered by Blender
 scene.frame_start, scene.frame_end = 0, NT - 1     # frame i -> frame_%04d.png
 scene.render.fps = fps
@@ -511,34 +513,44 @@ if INTRO:
     sx, sy = float(hx[0]), float(hy[0])
     sz = float(height(sx, sy))
     z_top = sz + nadir_height(float(INTRO['width']))
-    t = np.linspace(0.0, 1.0, max(N_DESC, 2))[:N_DESC] if N_DESC else np.zeros(0)
-    e = t * t * t * (t * (t * 6 - 15) + 10)                  # smoother step
-    # height on a log scale (feels like a steady zoom), position and look-at linear in e
-    zref = min(sz, float(cz[0])) - 50.0
-    dz = np.exp(np.log(z_top - zref) + (np.log(max(float(cz[0]) - zref, 1.0)) - np.log(z_top - zref)) * e)
-    icx, icy = sx + (cx[0] - sx) * e, sy + (cy[0] - sy) * e
-    icz = zref + dz
-    for f in (0.0, 0.5):                                     # keep the clearance on the way down
-        gz = height(icx + (tx[0] - icx) * f, icy + (ty[0] - icy) * f)
-        icz = np.maximum(icz, gz + clear)
-    itx, ity, itz = sx + (tx[0] - sx) * e, sy + (ty[0] - sy) * e, sz + (tz[0] - sz) * e
-    # image "up": north at the start, turning to the flight heading while tilting
-    h0 = float(np.arctan2(np.sin(hdg[0]), np.cos(hdg[0])))
-    ang = h0 * e
-    iup = np.column_stack([(1 - e) * np.sin(ang), (1 - e) * np.cos(ang), e])
+    k = np.arange(N_DESC)
+    t = k / float(max(N_DESC - 1, 1))
+    w = t * t * t * (t * (t * 6 - 15) + 10)       # smoother step: no jerk at either end
+    # w' = 0 at the end, so the camera leaves the blend with exactly the
+    # velocity of the chase camera; at the start it leaves the still view.
+    zref = min(sz, float(cz[:N_DESC].min())) - 50.0
+    lz0 = np.log(z_top - zref)
+    lz1 = np.log(np.maximum(cz[:N_DESC] - zref, 1.0))
+    bz = zref + np.exp(lz0 + (lz1 - lz0) * w)       # height on a log scale: a steady zoom
+    bx = sx + (cx[:N_DESC] - sx) * w
+    by = sy + (cy[:N_DESC] - sy) * w
+    for f in (0.0, 0.5):                            # keep the clearance on the way down
+        gz = height(bx + (tx[:N_DESC] - bx) * f, by + (ty[:N_DESC] - by) * f)
+        bz = np.maximum(bz, gz + clear)
+    btx = sx + (tx[:N_DESC] - sx) * w
+    bty = sy + (ty[:N_DESC] - sy) * w
+    btz = sz + (tz[:N_DESC] - sz) * w
+    # image "up": north at the start, turning with the current heading while tilting
+    head_ang = np.unwrap(hdg[:N_DESC])
+    head_ang = head_ang - 2 * np.pi * np.round(head_ang[0] / (2 * np.pi))   # start near north
+    ang = head_ang * w
+    bup = np.column_stack([(1 - w) * np.sin(ang), (1 - w) * np.cos(ang), w])
+    cx[:N_DESC], cy[:N_DESC], cz[:N_DESC] = bx, by, bz
+    tx[:N_DESC], ty[:N_DESC], tz[:N_DESC] = btx, bty, btz
+    up[:N_DESC] = bup
     # hold straight above the start point during the cross-fade
-    cx = np.concatenate([np.full(N_FADE, sx), icx, cx])
-    cy = np.concatenate([np.full(N_FADE, sy), icy, cy])
-    cz = np.concatenate([np.full(N_FADE, z_top), icz, cz])
-    tx = np.concatenate([np.full(N_FADE, sx), itx, tx])
-    ty = np.concatenate([np.full(N_FADE, sy), ity, ty])
-    tz = np.concatenate([np.full(N_FADE, sz), itz, tz])
-    up = np.concatenate([np.tile([0.0, 1.0, 0.0], (N_FADE, 1)), iup, up])
+    cx = np.concatenate([np.full(N_FADE, sx), cx])
+    cy = np.concatenate([np.full(N_FADE, sy), cy])
+    cz = np.concatenate([np.full(N_FADE, z_top), cz])
+    tx = np.concatenate([np.full(N_FADE, sx), tx])
+    ty = np.concatenate([np.full(N_FADE, sy), ty])
+    tz = np.concatenate([np.full(N_FADE, sz), tz])
+    up = np.concatenate([np.tile([0.0, 1.0, 0.0], (N_FADE, 1)), up])
     dists = np.concatenate([np.zeros(N_PRE), dists])
     hx = np.concatenate([np.full(N_PRE, hx[0]), hx])
     hy = np.concatenate([np.full(N_PRE, hy[0]), hy])
     hz = np.concatenate([np.full(N_PRE, hz[0]), hz])
-    log('intro: {} fade + {} descent frames from {:.0f} m above the start'.format(
+    log('intro: {} fade frames, descent blended into the first {} flight frames from {:.0f} m'.format(
         N_FADE, N_DESC, z_top - sz))
 
 

@@ -22,6 +22,7 @@ changelog=
     - The zoom is rendered in the UTM frame of the terrain, so its last picture matches the first 3D picture (north up, same ground width)
     - Camera rotation is now keyframed directly instead of a track-to constraint (identical flight, allows the straight-down view)
     - Dialog title shows the plugin version
+    - Intro: the descent overlaps the start of the flight and merges into the moving chase camera (no stop between descent and flight)
     0.9.9
     - New icon: film reel with a map as its face and a large location pin
     0.9.8

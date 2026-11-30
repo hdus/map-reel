@@ -374,7 +374,7 @@ def write_scene(out_dir, vertex_bounds, texture_bounds, local_route, params, til
     shutil.copy(os.path.join(HERE, BLENDER_SCRIPT), os.path.join(out_dir, BLENDER_SCRIPT))
     fps = params['fps']
     # same frame count as blender_flight.py computes it
-    pre = (intro['fade_frames'] + intro['descent_frames']) if intro else 0
+    pre = intro['fade_frames'] if intro else 0        # the descent overlaps the flight
     return pre + (int(round(params['hold_start'] * fps)) + max(2, int(round(params['duration'] * fps)))
                   + int(round(params['hold_end'] * fps)))
 
