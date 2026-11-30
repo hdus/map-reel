@@ -29,8 +29,8 @@ from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform,
                        QgsSettings)
 from qgis.gui import (QgsColorButton, QgsFileWidget, QgsMapLayerComboBox,
                       QgsMapToolEmitPoint, QgsRubberBand, QgsVertexMarker)
-from qgis.PyQt.QtCore import QProcess
-from qgis.PyQt.QtGui import QColor
+from qgis.PyQt.QtCore import QProcess, QUrl
+from qgis.PyQt.QtGui import QColor, QDesktopServices
 from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
                                  QDialogButtonBox, QDoubleSpinBox, QFormLayout,
                                  QGroupBox, QHBoxLayout, QLabel, QMessageBox,
@@ -95,6 +95,9 @@ class MapReelDialog(QDialog):
         self._build_ui()
         self._load_settings()
         self._on_mode_changed()
+        self.cb_mode.currentIndexChanged.connect(self._update_play)
+        self.fw_out.fileChanged.connect(self._update_play)
+        self._update_play()
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
@@ -288,6 +291,9 @@ class MapReelDialog(QDialog):
         self.buttons = QDialogButtonBox()
         self.btn_render = self.buttons.addButton(self.tr('Render'), ROLE_ACTION)
         self.btn_cancel = self.buttons.addButton(self.tr('Cancel'), ROLE_ACTION)
+        self.btn_play = self.buttons.addButton(self.tr('Play video'), ROLE_ACTION)
+        self.btn_play.setToolTip(self.tr('Open the MP4 in the default video player'))
+        self.btn_play.clicked.connect(self._play_video)
         self.btn_close = self.buttons.addButton(self.tr('Close'), ROLE_REJECT)
         self.btn_help = self.buttons.addButton(self.tr('Help'), ROLE_HELP)
         self.btn_help.clicked.connect(lambda: show_help(self))
@@ -364,6 +370,10 @@ class MapReelDialog(QDialog):
         fl.addRow(self.tr('Lens:'), row)
         self.sp_line_m = mspin(1, 2000, 20, self.tr('Width of the route line in the terrain'))
         fl.addRow(self.tr('Line width:'), self.sp_line_m)
+        self.chk_trail = QCheckBox(self.tr('Show the growing track'))
+        self.chk_trail.setChecked(True)
+        self.chk_trail.setToolTip(self.tr('Off: the camera flies along the route without drawing it'))
+        fl.addRow(self.tr('Track:'), self.chk_trail)
 
         # intro: 2D zoom from far away onto the start, then the camera descends into the flight
         self.chk_intro = QCheckBox(self.tr('First zoom in from far away to the start of the route'))
@@ -812,6 +822,7 @@ class MapReelDialog(QDialog):
             'size': (width, height),
             'engine': self.cb_engine.currentData(),
             'samples': self.sp_samples.value(),
+            'trail': self.chk_trail.isChecked(),
             'intro': self.chk_intro.isChecked(),
             'intro_width': self.sp_intro_w.value() * 1000.0,
             'intro_seconds': self.sp_intro_dur.value(),
@@ -873,6 +884,7 @@ class MapReelDialog(QDialog):
         self.progress.setValue(1)
         if code == 0:
             self.lbl_info.setText(self.tr('Done: {}').format(mp4))
+            self._update_play()
         else:
             err = bytes(self.ffmpeg.readAllStandardError()).decode(errors='replace')
             self.lbl_info.setText(self.tr('ffmpeg error (frames are complete anyway).'))
@@ -923,6 +935,29 @@ class MapReelDialog(QDialog):
         self.progress.setVisible(True)
         self.btn_render.setEnabled(not busy)
         self.btn_cancel.setVisible(busy)
+        self._update_play()
+
+    MP4_NAMES = {'zoom': 'zoom.mp4', 'route': 'route.mp4', 'flight3d': 'flight.mp4'}
+
+    def _mp4_path(self):
+        name = self.MP4_NAMES.get(self._mode(), '')
+        out_dir = self.fw_out.filePath().strip()
+        return os.path.join(out_dir, name) if name and out_dir else ''
+
+    def _update_play(self, *_args):
+        """The play button is active when the MP4 of the current mode exists
+        in the output folder and nothing is being rendered."""
+        path = self._mp4_path()
+        self.btn_play.setEnabled(bool(path) and os.path.isfile(path) and not self._running)
+
+    def _play_video(self):
+        path = self._mp4_path()
+        if not path or not os.path.isfile(path):
+            self._update_play()
+            return
+        # default player of the operating system (Windows, macOS, Linux)
+        if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
+            self._warn(self.tr('No program to play videos was found for {}').format(path))
 
     # --------------------------------------------------------- settings
     def _save_settings(self):
@@ -962,6 +997,7 @@ class MapReelDialog(QDialog):
             'blender': self.fw_blender.filePath(),
             'engine': self.cb_engine.currentData(),
             'samples': self.sp_samples.value(),
+            'trail': self.chk_trail.isChecked(),
             'intro': self.chk_intro.isChecked(),
             'intro_km': self.sp_intro_w.value(),
             'intro_seconds': self.sp_intro_dur.value(),
@@ -1017,6 +1053,7 @@ class MapReelDialog(QDialog):
         self.sp_smooth3d.setValue(s.value(SETTINGS + 'smooth3d', 1.5, type=float))
         self.sp_line_m.setValue(s.value(SETTINGS + 'line_m', 20, type=int))
         self.sp_samples.setValue(s.value(SETTINGS + 'samples', 32, type=int))
+        self.chk_trail.setChecked(s.value(SETTINGS + 'trail', True, type=bool))
         self.chk_intro.setChecked(s.value(SETTINGS + 'intro', False, type=bool))
         self.sp_intro_w.setValue(s.value(SETTINGS + 'intro_km', 800.0, type=float))
         self.sp_intro_dur.setValue(s.value(SETTINGS + 'intro_seconds', 6.0, type=float))

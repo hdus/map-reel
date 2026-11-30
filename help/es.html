@@ -84,6 +84,7 @@ produce el movimiento contrario.</p>
   <li>Ajustar la cámara: <b>Distancia de cámara</b> y <b>altura</b> detrás del punto observado, <b>Anticipación</b>
       (a qué distancia delante de la punta mira la cámara), <b>margen al suelo</b> (la cámara sube a tiempo ante
       pendientes), <b>Objetivo</b> (pequeño = gran angular) y <b>suavizado</b> del movimiento.</li>
+  <li><b>Traza</b>: <b>Mostrar la traza que crece</b> – desactívela para ver el vuelo sin la línea de la ruta (el marcador se desactiva por separado).</li>
   <li><b>Intro</b> (opcional): <b>Primero hacer zoom desde muy lejos al inicio de la ruta</b>. El vídeo empieza entonces con un zoom de mapa desde una vista general del <b>Ancho inicial</b> elegido (p. ej. 800 km para todo un país) hasta el punto de inicio (duración del <b>zoom</b>). Se funde con el terreno 3D visto desde arriba, y la cámara gira y <b>desciende</b> hacia la cámara de persecución mientras el vuelo ya empieza, de modo que pasa al vuelo sin detenerse. El zoom usa las mismas capas que la textura del terreno; el marcador indica el punto de inicio.</li>
   <li><b>Blender</b>: ejecutable, se busca automáticamente. <b>Motor de render</b>: Cycles (mejor calidad, usa
       tarjetas NVIDIA automáticamente) o Eevee (rápido, necesita tarjeta gráfica).</li>
@@ -115,8 +116,8 @@ fotograma Full HD tarda varios segundos según el equipo, mucho menos con tarjet
       Los fotogramas existentes en la carpeta se eliminan tras confirmación.</td></tr>
   <tr><td>Dibujar marcador</td><td>Zoom: punto en el punto de destino. Ruta: punto en la punta de la línea.
       Color y tamaño al lado.</td></tr>
-  <tr><td>Crear también MP4</td><td>Crea <code>zoom.mp4</code> o <code>route.mp4</code> en la misma
-      carpeta. Requiere <b>ffmpeg</b> (en Linux: <code>sudo apt install ffmpeg</code>).</td></tr>
+  <tr><td>Crear también MP4</td><td>Crea <code>zoom.mp4</code>, <code>route.mp4</code> o <code>flight.mp4</code> en la misma
+      carpeta. Requiere <b>ffmpeg</b> (en Linux: <code>sudo apt install ffmpeg</code>). <b>Reproducir vídeo</b> lo abre en el reproductor de vídeo predeterminado del sistema.</td></tr>
 </table>
 <p>Todos los ajustes se guardan y se restauran la próxima vez que se abre el diálogo.
 <b>Cancelar</b> detiene el proceso en curso; los fotogramas ya escritos se conservan.</p>

@@ -113,14 +113,14 @@ n_move = max(2, int(round(ANI['duration'] * fps)))
 n_hold1 = int(round(ANI.get('hold_end', 0) * fps))
 N = n_hold0 + n_move + n_hold1
 # Optional intro: the plugin renders a 2D zoom from far away onto the start
-# of the route and cross-fades into this render. Blender then starts with
-# the camera straight above the start point (north up, showing `width`
-# metres of ground) and holds it for the cross-fade. The descent overlaps
-# the beginning of the flight: the camera glides from the view straight
-# down onto the moving chase camera and merges with it, so there is no
-# stop between descent and flight.
+# of the route and cross-fades into this render. The zoom never stops:
+# during the cross-fade Blender looks straight down on the start point
+# (north up) and shows exactly the ground widths of the overlapping 2D
+# frames (`fade_widths`), still zooming in at `rate`. The camera then keeps
+# descending at a smoothly decreasing rate while it blends onto the moving
+# chase camera at the beginning of the flight and merges with it.
 INTRO = S.get('intro') or None
-N_FADE = int(INTRO['fade_frames']) if INTRO else 0
+N_FADE = len(INTRO['fade_widths']) if INTRO else 0
 N_DESC = min(int(INTRO['descent_frames']), N) if INTRO else 0
 N_PRE = N_FADE
 NT = N_PRE + N                                      # frames rendered by Blender
@@ -361,7 +361,8 @@ def reveal_material(name, rgba, strength):
 
 
 trail_mat, trail_reveal = reveal_material('trail', hex_rgba(STY['line_color']), 2.0)
-trail = tube_mesh('trail', px, py, pz, samples, line_w / 2.0, trail_mat)
+if STY.get('trail', True):
+    trail = tube_mesh('trail', px, py, pz, samples, line_w / 2.0, trail_mat)
 if STY.get('ghost', True):
     ghost_mat = emission_material('ghost', hex_rgba('#ffffff', 0.45), 1.0)
     _transparent_ok(ghost_mat)
@@ -512,21 +513,30 @@ def nadir_height(ground_width):
 if INTRO:
     sx, sy = float(hx[0]), float(hy[0])
     sz = float(height(sx, sy))
-    z_top = sz + nadir_height(float(INTRO['width']))
+    alt_fade = np.array([nadir_height(float(w_)) for w_ in INTRO['fade_widths']])   # above the start
+    rate = min(float(INTRO.get('rate', 0.0)), -1e-3)            # d ln(altitude)/dt, zooming in
+    # continuation of the zoom: it starts with the rate of the 2D zoom and
+    # decays smoothly, levelling out near the height of the chase camera
+    # (never faster than within a third of the descent, so it does not stop)
+    a_last = float(alt_fade[-1])
+    a_chase = max(float(cz[0]) - sz, 1.0)
+    span = max(np.log(a_last / a_chase), 0.0)
+    tau = max(span / -rate, 0.35 * N_DESC / float(fps))
     k = np.arange(N_DESC)
+    tsec = (k + 1) / float(fps)
+    base_alt = np.exp(np.log(a_last) + rate * tau * (1.0 - np.exp(-tsec / tau)))
     t = k / float(max(N_DESC - 1, 1))
-    w = t * t * t * (t * (t * 6 - 15) + 10)       # smoother step: no jerk at either end
-    # w' = 0 at the end, so the camera leaves the blend with exactly the
-    # velocity of the chase camera; at the start it leaves the still view.
+    w = t * t * t * (t * (t * 6 - 15) + 10)       # smoother step onto the chase camera
     zref = min(sz, float(cz[:N_DESC].min())) - 50.0
-    lz0 = np.log(z_top - zref)
+    lz0 = np.log(sz + base_alt - zref)
     lz1 = np.log(np.maximum(cz[:N_DESC] - zref, 1.0))
-    bz = zref + np.exp(lz0 + (lz1 - lz0) * w)       # height on a log scale: a steady zoom
+    bz = zref + np.exp(lz0 + (lz1 - lz0) * w)
     bx = sx + (cx[:N_DESC] - sx) * w
     by = sy + (cy[:N_DESC] - sy) * w
-    for f in (0.0, 0.5):                            # keep the clearance on the way down
-        gz = height(bx + (tx[:N_DESC] - bx) * f, by + (ty[:N_DESC] - by) * f)
-        bz = np.maximum(bz, gz + clear)
+    soft = max(clear * 0.5, 10.0)                   # keep the clearance on the way down,
+    for f in (0.0, 0.5):                            # as a soft limit (no kink in the motion)
+        gz = height(bx + (tx[:N_DESC] - bx) * f, by + (ty[:N_DESC] - by) * f) + clear
+        bz = gz + soft * np.logaddexp(0.0, (bz - gz) / soft)
     btx = sx + (tx[:N_DESC] - sx) * w
     bty = sy + (ty[:N_DESC] - sy) * w
     btz = sz + (tz[:N_DESC] - sz) * w
@@ -538,10 +548,10 @@ if INTRO:
     cx[:N_DESC], cy[:N_DESC], cz[:N_DESC] = bx, by, bz
     tx[:N_DESC], ty[:N_DESC], tz[:N_DESC] = btx, bty, btz
     up[:N_DESC] = bup
-    # hold straight above the start point during the cross-fade
+    # cross-fade: straight above the start point, zooming like the 2D frames
     cx = np.concatenate([np.full(N_FADE, sx), cx])
     cy = np.concatenate([np.full(N_FADE, sy), cy])
-    cz = np.concatenate([np.full(N_FADE, z_top), cz])
+    cz = np.concatenate([sz + alt_fade, cz])
     tx = np.concatenate([np.full(N_FADE, sx), tx])
     ty = np.concatenate([np.full(N_FADE, sy), ty])
     tz = np.concatenate([np.full(N_FADE, sz), tz])
@@ -550,8 +560,8 @@ if INTRO:
     hx = np.concatenate([np.full(N_PRE, hx[0]), hx])
     hy = np.concatenate([np.full(N_PRE, hy[0]), hy])
     hz = np.concatenate([np.full(N_PRE, hz[0]), hz])
-    log('intro: {} fade frames, descent blended into the first {} flight frames from {:.0f} m'.format(
-        N_FADE, N_DESC, z_top - sz))
+    log('intro: {} fade frames from {:.0f} m, descent blended into the first {} flight frames'.format(
+        N_FADE, alt_fade[0], N_DESC))
 
 
 def look_quaternion(eye, at, up_):

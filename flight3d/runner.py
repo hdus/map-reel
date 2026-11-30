@@ -28,7 +28,7 @@ from qgis.core import QgsMapRendererParallelJob
 from qgis.PyQt.QtCore import QObject, QProcess, pyqtSignal
 from qgis.PyQt.QtGui import QColor, QImage, QPainter
 
-from ..animation import compute_frames
+from ..animation import intro_zoom_widths
 from ..compat import IMG_ARGB32, PROC_FAILED_TO_START, PROC_MERGED, PROC_NOT_RUNNING
 from ..renderer import FrameRenderer
 from . import exporter
@@ -72,7 +72,7 @@ class FlightRunner(QObject):
         self._tile_done = []      # [{'tx', 'ty', 'file'}, ...]
         self._tile_cells = 0
         self._tile_total = 0
-        self._intro = None        # {'width', 'fade_frames', 'descent_frames'} for Blender
+        self._intro = None        # {'fade_widths', 'rate', 'descent_frames'} for Blender
         self._intro_frames = 0    # frames of the 2D zoom
         self._renderer = None
 
@@ -176,19 +176,19 @@ class FlightRunner(QObject):
         width_px, height_px = p['size']
         aspect = height_px / float(width_px)
         far = float(p['intro_width'])
-        ground_w = exporter.intro_width(self._local_route[0], self._vertex_bounds, aspect, 0.5 * far)
+        handover = exporter.intro_width(self._local_route[0], self._vertex_bounds, aspect, 0.5 * far)
         ox, oy = self._frame.origin
         sx, sy = self._local_route[0][0] + ox, self._local_route[0][1] + oy
-        fade = max(1, int(round(p.get('intro_fade', 0.6) * fps)))
-        # The zoom works in the UTM frame of the terrain, so its last picture
-        # matches Blender's first one (straight down, north up, same width).
-        extents = compute_frames(start=(sx, sy, far), target=(sx, sy), end_width=ground_w,
-                                 aspect=aspect, fps=fps, seconds=p['intro_seconds'],
-                                 hold_start=p.get('intro_hold', 1.0), hold_end=fade / float(fps),
-                                 easing='smooth')
-        fade = min(fade, len(extents))
+        fade = max(2, int(round(p.get('intro_fade', 0.8) * fps)))
+        # The zoom works in the UTM frame of the terrain, so its pictures match
+        # Blender's straight-down view (north up, same ground width). It never
+        # brakes: during the cross-fade both keep zooming at the same rate.
+        widths, rate = intro_zoom_widths(far, handover, fps, p['intro_seconds'],
+                                         p.get('intro_hold', 1.0), fade)
+        extents = [(sx - w / 2.0, sy - w * aspect / 2.0, sx + w / 2.0, sy + w * aspect / 2.0)
+                   for w in widths]
         self._intro_frames = len(extents)
-        self._intro = {'width': ground_w, 'fade_frames': fade,
+        self._intro = {'fade_widths': widths[-fade:], 'rate': rate,
                        'descent_frames': max(1, int(round(p['descent_seconds'] * fps)))}
         style = {'line_color': QColor(p['line_color']), 'line_width': p.get('line_px', 6),
                  'marker_color': QColor(p['marker_color']),
@@ -221,7 +221,7 @@ class FlightRunner(QObject):
         """Put the 2D zoom in front of the Blender frames and cross-fade the
         last zoom frames into the first (still) Blender frames. Result: one
         sequence frame_0000.png … in the output folder."""
-        fade = self._intro['fade_frames']
+        fade = len(self._intro['fade_widths'])
         offset = self._intro_frames - fade
         intro_dir = os.path.join(self.out_dir, INTRO_DIR)
 

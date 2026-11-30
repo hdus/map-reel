@@ -84,6 +84,7 @@ with the map draped on it. Rendering is done by <b>Blender</b> (version 4.2 or n
   <li>Set the camera: <b>Camera distance</b> and <b>height</b> behind the look-at point, <b>Look ahead</b> (how far
       ahead of the head the camera looks), <b>clearance</b> (the camera climbs before slopes in time),
       <b>Lens</b> (small = wide angle) and <b>smoothing</b> of the camera movement.</li>
+  <li><b>Track</b>: <b>Show the growing track</b> – switch it off to see the flight without the route line (the marker can be switched off separately).</li>
   <li><b>Intro</b> (optional): <b>First zoom in from far away to the start of the route</b>. The video then begins with a map zoom from an overview of the chosen <b>Start width</b> (e.g. 800 km for a whole country) onto the start point (<b>zoom</b> duration). It cross-fades into the 3D terrain seen straight down, and the camera turns and <b>descends</b> onto the chase camera while the flight is already starting, so it glides into the flight without stopping. The zoom uses the same layers as the terrain texture; the marker shows the start point.</li>
   <li><b>Blender</b>: program file, found automatically. <b>Render engine</b>: Cycles (best quality, uses NVIDIA
       graphics cards automatically) or Eevee (fast, needs a graphics card).</li>
@@ -115,8 +116,8 @@ frame takes several seconds depending on the computer, much less with a graphics
       Existing frames in the folder are deleted after confirmation.</td></tr>
   <tr><td>Draw marker</td><td>Zoom: dot at the target point. Route: dot at the head of the line.
       Colour and size next to it.</td></tr>
-  <tr><td>Also create MP4</td><td>Creates <code>zoom.mp4</code> or <code>route.mp4</code> in the same
-      folder. Requires <b>ffmpeg</b> (on Linux: <code>sudo apt install ffmpeg</code>).</td></tr>
+  <tr><td>Also create MP4</td><td>Creates <code>zoom.mp4</code>, <code>route.mp4</code> or <code>flight.mp4</code> in the same
+      folder. Requires <b>ffmpeg</b> (on Linux: <code>sudo apt install ffmpeg</code>). <b>Play video</b> opens it in the default video player of the operating system.</td></tr>
 </table>
 <p>All settings are saved and restored the next time the dialog opens.
 <b>Cancel</b> stops a running job; frames written so far are kept.</p>

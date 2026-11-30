@@ -23,6 +23,9 @@ changelog=
     - Camera rotation is now keyframed directly instead of a track-to constraint (identical flight, allows the straight-down view)
     - Dialog title shows the plugin version
     - Intro: the descent overlaps the start of the flight and merges into the moving chase camera (no stop between descent and flight)
+    - Intro: the 2D zoom no longer brakes; during the cross-fade the 3D view keeps zooming at the same rate and the camera continues descending smoothly into the flight
+    - 3D flight: the growing track can be switched off (Track option), the marker separately as before
+    - New button Play video: opens the MP4 of the current mode in the default video player (Windows, macOS, Linux)
     0.9.9
     - New icon: film reel with a map as its face and a large location pin
     0.9.8

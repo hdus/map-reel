@@ -86,6 +86,7 @@ die Karte liegt als Textur darauf. Gerendert wird mit <b>Blender</b> (Version 4.
   <li>Kamera einstellen: <b>Kameraabstand</b> und <b>Höhe</b> hinter dem Blickpunkt, <b>Vorausblick</b> (wie weit vor
       der Spitze die Kamera hinschaut), <b>Bodenabstand</b> (die Kamera steigt vor Hängen rechtzeitig),
       <b>Objektiv</b> (klein = Weitwinkel) und <b>Glättung</b> der Kamerabewegung.</li>
+  <li><b>Spur</b>: <b>Wachsende Spur anzeigen</b> – ausschalten, um den Flug ohne Routenlinie zu sehen (der Marker lässt sich separat ausschalten).</li>
   <li><b>Intro</b> (optional): <b>Zuerst von weit weg auf den Start des Wegs zoomen</b>. Das Video beginnt dann mit einem Karten-Zoom aus einer Übersicht der gewählten <b>Startbreite</b> (z. B. 800 km für ein ganzes Land) auf den Startpunkt (Dauer <b>Zoom</b>). Er geht mit einer Überblendung in das 3D-Gelände von senkrecht oben über, und die Kamera dreht sich und <b>sinkt</b> zur Verfolgerkamera, während der Flug schon beginnt – sie gleitet ohne Halt in den Flug über. Der Zoom verwendet dieselben Layer wie die Geländetextur; der Marker zeigt den Startpunkt.</li>
   <li><b>Blender</b>: Programmdatei, wird automatisch gesucht. <b>Render-Engine</b>: Cycles (beste Qualität,
       nutzt NVIDIA-Grafikkarten automatisch) oder Eevee (schnell, braucht eine Grafikkarte).</li>
@@ -117,8 +118,8 @@ Full-HD-Frame je nach Rechner mehrere Sekunden, mit einer Grafikkarte deutlich w
       Vorhandene Frames im Ordner werden nach Rückfrage gelöscht.</td></tr>
   <tr><td>Marker zeichnen</td><td>Zoom: Punkt am Zielpunkt. Weg: Punkt an der Spitze der Linie.
       Farbe und Größe daneben.</td></tr>
-  <tr><td>Zusätzlich MP4 erzeugen</td><td>Erstellt <code>zoom.mp4</code> bzw. <code>route.mp4</code>
-      im selben Ordner. Benötigt <b>ffmpeg</b> (unter Linux: <code>sudo apt install ffmpeg</code>).</td></tr>
+  <tr><td>Zusätzlich MP4 erzeugen</td><td>Erstellt <code>zoom.mp4</code>, <code>route.mp4</code> bzw. <code>flight.mp4</code>
+      im selben Ordner. Benötigt <b>ffmpeg</b> (unter Linux: <code>sudo apt install ffmpeg</code>). <b>Video abspielen</b> öffnet es im Standard-Videoplayer des Betriebssystems.</td></tr>
 </table>
 <p>Alle Einstellungen werden gespeichert und beim nächsten Öffnen wiederhergestellt.
 Mit <b>Abbrechen</b> wird ein laufender Vorgang gestoppt; die bis dahin geschriebenen Frames bleiben erhalten.</p>

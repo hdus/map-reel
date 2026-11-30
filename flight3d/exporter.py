@@ -346,8 +346,8 @@ def texture_settings(layers, frame, edge_bounds, tex_px, background=None):
 
 def write_scene(out_dir, vertex_bounds, texture_bounds, local_route, params, tiles=None, intro=None):
     """scene.json + copy of the Blender script. intro: None or
-    {'width': m, 'fade_frames': n, 'descent_frames': n}. Returns the number
-    of frames Blender renders."""
+    {'fade_widths': [m, ...], 'rate': 1/s, 'descent_frames': n}. Returns the
+    number of frames Blender renders."""
     scene = {
         'dem': {'file': 'dem.npy', 'bounds': list(vertex_bounds),
                 'vertical_scale': params['vertical_scale']},
@@ -364,6 +364,7 @@ def write_scene(out_dir, vertex_bounds, texture_bounds, local_route, params, til
                    'lens': params['lens']},
         'style': {'line_color': params['line_color'], 'line_width': params['line_width'],
                   'line_lift': 3.0, 'ghost': params['ghost'], 'marker': params['marker'],
+                  'trail': params.get('trail', True),
                   'marker_color': params['marker_color']},
         'light': {'sun_azimuth': 225, 'sun_elevation': 35, 'sun_strength': 3.5, 'sky': '#a9c8e8'},
         'output': {'size': list(params['size']), 'engine': params['engine'],
@@ -374,7 +375,7 @@ def write_scene(out_dir, vertex_bounds, texture_bounds, local_route, params, til
     shutil.copy(os.path.join(HERE, BLENDER_SCRIPT), os.path.join(out_dir, BLENDER_SCRIPT))
     fps = params['fps']
     # same frame count as blender_flight.py computes it
-    pre = intro['fade_frames'] if intro else 0        # the descent overlaps the flight
+    pre = len(intro['fade_widths']) if intro else 0   # the descent overlaps the flight
     return pre + (int(round(params['hold_start'] * fps)) + max(2, int(round(params['duration'] * fps)))
                   + int(round(params['hold_end'] * fps)))
 

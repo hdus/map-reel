@@ -86,6 +86,7 @@ la carte étant plaquée dessus. Le rendu est fait par <b>Blender</b> (version 4
   <li>Régler la caméra : <b>Distance caméra</b> et <b>hauteur</b> derrière le point visé, <b>Anticipation</b>
       (distance devant la tête que vise la caméra), <b>marge au sol</b> (la caméra monte à temps devant les pentes),
       <b>Objectif</b> (petit = grand angle) et <b>lissage</b> du mouvement.</li>
+  <li><b>Trace</b> : <b>Afficher la trace qui grandit</b> – à désactiver pour voir le vol sans la ligne de l’itinéraire (le marqueur se désactive séparément).</li>
   <li><b>Intro</b> (optionnel) : <b>D’abord zoomer de très loin sur le départ de l’itinéraire</b>. La vidéo commence alors par un zoom cartographique depuis une vue d’ensemble de la <b>Largeur de départ</b> choisie (p. ex. 800 km pour un pays entier) jusqu’au point de départ (durée du <b>zoom</b>). Il se fond dans le relief 3D vu à la verticale, puis la caméra pivote et <b>descend</b> vers la caméra de poursuite pendant que le vol commence déjà ; elle glisse ainsi dans le vol sans s’arrêter. Le zoom utilise les mêmes couches que la texture du relief ; le marqueur indique le point de départ.</li>
   <li><b>Blender</b> : exécutable, trouvé automatiquement. <b>Moteur de rendu</b> : Cycles (meilleure qualité,
       utilise automatiquement les cartes NVIDIA) ou Eevee (rapide, nécessite une carte graphique).</li>
@@ -117,8 +118,8 @@ une image Full HD prend plusieurs secondes selon l'ordinateur, beaucoup moins av
       Les images existantes du dossier sont supprimées après confirmation.</td></tr>
   <tr><td>Dessiner un marqueur</td><td>Zoom : point au point cible. Itinéraire : point en tête de ligne.
       Couleur et taille à côté.</td></tr>
-  <tr><td>Créer aussi un MP4</td><td>Crée <code>zoom.mp4</code> ou <code>route.mp4</code> dans le même
-      dossier. Nécessite <b>ffmpeg</b> (sous Linux : <code>sudo apt install ffmpeg</code>).</td></tr>
+  <tr><td>Créer aussi un MP4</td><td>Crée <code>zoom.mp4</code>, <code>route.mp4</code> ou <code>flight.mp4</code> dans le même
+      dossier. Nécessite <b>ffmpeg</b> (sous Linux : <code>sudo apt install ffmpeg</code>). <b>Lire la vidéo</b> l’ouvre dans le lecteur vidéo par défaut du système.</td></tr>
 </table>
 <p>Tous les paramètres sont enregistrés et restaurés à la prochaine ouverture.
 <b>Annuler</b> arrête le traitement en cours ; les images déjà écrites sont conservées.</p>

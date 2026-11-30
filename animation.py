@@ -223,3 +223,28 @@ def chain_lines(parts, max_starts=40):
             if best is None or total < best[0]:
                 best = (total, route, gaps)
     return best[1], best[2]
+
+
+def intro_zoom_widths(far_width, handover_width, fps, seconds, hold_start, fade_frames):
+    """Map widths of the 2D intro zoom before the 3D flight.
+
+    The zoom does not brake: it starts gently (zero speed) and ends at a
+    steady zoom rate, so the 3D camera can take over the motion. The last
+    fade_frames frames are the cross-fade into Blender; the first of them
+    shows handover_width (which must fit on the 3D terrain).
+    Returns (widths, rate): rate is d ln(width)/dt in 1/s at the end
+    (negative = zooming in), for Blender to continue the zoom.
+    """
+    n_hold = int(round(hold_start * fps))
+    n_zoom = max(fade_frames + 2, int(round(seconds * fps)))
+    lf = math.log(far_width)
+
+    def g(s):                      # g(0)=0, g'(0)=0, g(1)=1, g'(1)=1: eases in, no braking
+        return 2.0 * s * s - s * s * s
+
+    s_fade = (n_zoom - fade_frames) / float(n_zoom - 1)          # first cross-fade frame
+    le = lf + (math.log(handover_width) - lf) / g(s_fade)
+    widths = [far_width] * n_hold
+    widths += [math.exp(lf + (le - lf) * g(i / float(n_zoom - 1))) for i in range(n_zoom)]
+    rate = (le - lf) * fps / float(n_zoom - 1)                    # g'(1) = 1
+    return widths, rate
