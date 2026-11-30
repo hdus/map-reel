@@ -23,6 +23,10 @@ changelog=
     - Intro: the 2D zoom no longer brakes; during the cross-fade the 3D view keeps zooming at the same rate and the camera continues descending smoothly into the flight
     - 3D flight: the growing track can be switched off (Track option), the marker separately as before
     - New button Play video: opens the MP4 of the current mode in the default video player (Windows, macOS, Linux)
+    - New button Preview: quick test render (quarter size, a third of the frame rate, fast 3D settings) into the subfolder preview, played right away
+    - 3D flight: export cache. Terrain, map texture and detail tiles are reused as long as route, elevation model, map layers with their styles and export settings are unchanged; camera, timing and render changes start Blender directly
+    - 3D flight: optional camera path in the map (camera, look-at point, lines of sight), updated live while changing the settings
+    - Camera rig moved to flight3d/rig.py, shared by Blender and the plugin (identical camera)
     0.10.0
     - 3D flight: optional intro. A 2D map zoom from far away (e.g. 800 km) onto the start of the route cross-fades into the 3D terrain seen straight down; the camera then turns and descends into the chase position and the flight begins. One continuous frame sequence and MP4
     - The zoom is rendered in the UTM frame of the terrain, so its last picture matches the first 3D picture (north up, same ground width)

@@ -373,6 +373,7 @@ def write_scene(out_dir, vertex_bounds, texture_bounds, local_route, params, til
     with open(os.path.join(out_dir, 'scene.json'), 'w', encoding='utf-8') as fh:
         json.dump(scene, fh, indent=1)
     shutil.copy(os.path.join(HERE, BLENDER_SCRIPT), os.path.join(out_dir, BLENDER_SCRIPT))
+    shutil.copy(os.path.join(HERE, 'rig.py'), os.path.join(out_dir, 'rig.py'))
     fps = params['fps']
     # same frame count as blender_flight.py computes it
     pre = len(intro['fade_widths']) if intro else 0   # the descent overlaps the flight

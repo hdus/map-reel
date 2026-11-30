@@ -85,6 +85,8 @@ with the map draped on it. Rendering is done by <b>Blender</b> (version 4.2 or n
       ahead of the head the camera looks), <b>clearance</b> (the camera climbs before slopes in time),
       <b>Lens</b> (small = wide angle) and <b>smoothing</b> of the camera movement.</li>
   <li><b>Track</b>: <b>Show the growing track</b> – switch it off to see the flight without the route line (the marker can be switched off separately).</li>
+  <li><b>Camera path</b>: shows the camera path (blue), the look-at point (orange) and a line of sight every second (grey) in the map, updated while you change the camera and timing settings – a quick check without rendering.</li>
+  <li><b>Export</b>: <b>Reuse the export when terrain and map are unchanged</b>. Terrain, map texture and detail tiles are kept in the output folder; as long as route, elevation model, map layers (including their style) and the export settings stay the same, a new render starts Blender directly.</li>
   <li><b>Intro</b> (optional): <b>First zoom in from far away to the start of the route</b>. The video then begins with a map zoom from an overview of the chosen <b>Start width</b> (e.g. 800 km for a whole country) onto the start point (<b>zoom</b> duration). It cross-fades into the 3D terrain seen straight down, and the camera turns and <b>descends</b> onto the chase camera while the flight is already starting, so it glides into the flight without stopping. The zoom uses the same layers as the terrain texture; the marker shows the start point.</li>
   <li><b>Blender</b>: program file, found automatically. <b>Render engine</b>: Cycles (best quality, uses NVIDIA
       graphics cards automatically) or Eevee (fast, needs a graphics card).</li>
@@ -121,6 +123,9 @@ frame takes several seconds depending on the computer, much less with a graphics
 </table>
 <p>All settings are saved and restored the next time the dialog opens.
 <b>Cancel</b> stops a running job; frames written so far are kept.</p>
+
+<h2><a name="preview">Preview</a></h2>
+<p><b>Preview</b> renders a quick test of the current settings: a quarter of the image size, a third of the frame rate (same timing) and, for the 3D flight, a smaller map texture without detail tiles and few samples. The frames go to the subfolder <code>preview</code> of the output folder (replaced each time, the final frames are not touched); <code>preview.mp4</code> is created and opened in the video player right away. A 3D preview is typically 20 to 50 times faster than the final render.</p>
 
 <h2>Using the result in Kdenlive</h2>
 <ul>

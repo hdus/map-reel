@@ -29,7 +29,7 @@ from qgis.core import (QgsCoordinateReferenceSystem, QgsCoordinateTransform,
                        QgsSettings)
 from qgis.gui import (QgsColorButton, QgsFileWidget, QgsMapLayerComboBox,
                       QgsMapToolEmitPoint, QgsRubberBand, QgsVertexMarker)
-from qgis.PyQt.QtCore import QProcess, QUrl
+from qgis.PyQt.QtCore import QProcess, QTimer, QUrl
 from qgis.PyQt.QtGui import QColor, QDesktopServices
 from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
                                  QDialogButtonBox, QDoubleSpinBox, QFormLayout,
@@ -40,8 +40,10 @@ from qgis.PyQt.QtWidgets import (QApplication, QCheckBox, QComboBox, QDialog,
 from .animation import (chain_lines, compute_frames, compute_route_frames,
                         cumulative, partial_line, point_at)
 from .compat import (FILE_GET_DIR, FILE_GET_FILE, FRAME_NONE, GEOM_LINE, GEOM_POINT, MARKER_CROSS,
-                     MSG_YES, PROC_FAILED_TO_START, PROC_NOT_RUNNING, ROLE_ACTION, ROLE_HELP,
+                     MSG_YES, PEN_DASH, PROC_FAILED_TO_START, PROC_NOT_RUNNING, ROLE_ACTION, ROLE_HELP,
                      ROLE_REJECT, SCROLL_OFF, raster_layer_filter)
+from .flight3d import rig
+from .flight3d.exporter import LocalFrame
 from .flight3d.runner import FlightRunner
 from .help import plugin_metadata, show_help
 from .renderer import FrameRenderer
@@ -67,6 +69,11 @@ SETTINGS = 'map_reel/'
 PRESETS = ['1920x1080', '3840x2160', '1280x720', '1080x1920', '1080x1080']
 DEFAULT_PRESET = PRESETS[0]
 
+# Preview: quarter size, a third of the frame rate, fast render settings
+PREVIEW_SCALE = 0.25
+PREVIEW_FPS_DIV = 3
+PREVIEW_DIR = 'preview'
+
 
 class MapReelDialog(QDialog):
 
@@ -88,6 +95,13 @@ class MapReelDialog(QDialog):
         self._prev_tool = None
         self._vmarker = None
         self._rubber = None
+        self._cam_bands = []
+        self._preview = False     # current job is a preview
+        self._job_dir = ''        # output folder of the current job
+        self._cam_timer = QTimer(self)
+        self._cam_timer.setSingleShot(True)
+        self._cam_timer.setInterval(200)
+        self._cam_timer.timeout.connect(self._show_canvas_items)
 
         self.pick_tool = QgsMapToolEmitPoint(self.canvas)
         self.pick_tool.canvasClicked.connect(self._on_canvas_clicked)
@@ -98,6 +112,13 @@ class MapReelDialog(QDialog):
         self.cb_mode.currentIndexChanged.connect(self._update_play)
         self.fw_out.fileChanged.connect(self._update_play)
         self._update_play()
+        # camera path in the map follows the settings (debounced)
+        for w in (self.sp_cam_dist, self.sp_lookahead, self.sp_smooth3d, self.sp_lens, self.sp_fps,
+                  self.sp_dur, self.sp_hold0, self.sp_hold1):
+            w.valueChanged.connect(self._schedule_cam_path)
+        for w in (self.chk_campath, self.chk_route_rev):
+            w.toggled.connect(self._schedule_cam_path)
+        self.cb_ease.currentIndexChanged.connect(self._schedule_cam_path)
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
@@ -290,6 +311,11 @@ class MapReelDialog(QDialog):
 
         self.buttons = QDialogButtonBox()
         self.btn_render = self.buttons.addButton(self.tr('Render'), ROLE_ACTION)
+        self.btn_preview = self.buttons.addButton(self.tr('Preview'), ROLE_ACTION)
+        self.btn_preview.setToolTip(self.tr('Quick test: quarter size, a third of the frames, fast '
+                                            'render settings; written to the subfolder "preview" and '
+                                            'played right away'))
+        self.btn_preview.clicked.connect(lambda: self._render(preview=True))
         self.btn_cancel = self.buttons.addButton(self.tr('Cancel'), ROLE_ACTION)
         self.btn_play = self.buttons.addButton(self.tr('Play video'), ROLE_ACTION)
         self.btn_play.setToolTip(self.tr('Open the MP4 in the default video player'))
@@ -298,7 +324,7 @@ class MapReelDialog(QDialog):
         self.btn_help = self.buttons.addButton(self.tr('Help'), ROLE_HELP)
         self.btn_help.clicked.connect(lambda: show_help(self))
         self.btn_cancel.setVisible(False)
-        self.btn_render.clicked.connect(self._render)
+        self.btn_render.clicked.connect(lambda: self._render(preview=False))
         self.btn_cancel.clicked.connect(self._cancel)
         self.btn_close.clicked.connect(self.reject)
         outer.addWidget(self.buttons)
@@ -374,6 +400,15 @@ class MapReelDialog(QDialog):
         self.chk_trail.setChecked(True)
         self.chk_trail.setToolTip(self.tr('Off: the camera flies along the route without drawing it'))
         fl.addRow(self.tr('Track:'), self.chk_trail)
+        self.chk_campath = QCheckBox(self.tr('Show the camera path in the map'))
+        self.chk_campath.setToolTip(self.tr('Blue: camera, orange: look-at point, grey: line of sight '
+                                            'every second. Updated while you change the settings.'))
+        fl.addRow(self.tr('Camera path:'), self.chk_campath)
+        self.chk_reuse = QCheckBox(self.tr('Reuse the export when terrain and map are unchanged'))
+        self.chk_reuse.setChecked(True)
+        self.chk_reuse.setToolTip(self.tr('Camera, timing and render settings can then be changed '
+                                          'without exporting terrain and map texture again'))
+        fl.addRow(self.tr('Export:'), self.chk_reuse)
 
         # intro: 2D zoom from far away onto the start, then the camera descends into the flight
         self.chk_intro = QCheckBox(self.tr('First zoom in from far away to the start of the route'))
@@ -653,6 +688,54 @@ class MapReelDialog(QDialog):
             line = QgsGeometry.fromPolylineXY([QgsPointXY(x, y) for x, y in self.route])
             rb.setToGeometry(line, MERC)
             self._rubber = rb
+        if self._mode() == 'flight3d' and self.route and self.chk_campath.isChecked():
+            self._show_camera_path()
+
+    def _schedule_cam_path(self, *_args):
+        self._cam_timer.start()          # signal arguments must not become the interval
+
+    def _show_camera_path(self):
+        """Camera path, look-at path and lines of sight of the 3D flight,
+        computed with the same rig as in Blender (horizontal positions)."""
+        try:
+            coords = self._route_coords()
+            frame = LocalFrame(coords, MERC)
+            route = rig.Route(frame.to_local(coords, MERC))
+            fps = self.sp_fps.value()
+            dists = rig.head_distances(route.length, fps, self.sp_dur.value(), self.sp_hold0.value(),
+                                       self.sp_hold1.value(), self.cb_ease.currentData())
+            cam = {'distance': float(self.sp_cam_dist.value()),
+                   'lookahead': float(self.sp_lookahead.value()),
+                   'smooth_seconds': self.sp_smooth3d.value(), 'lens': float(self.sp_lens.value())}
+            path = rig.chase_path(route, dists, fps, self.sp_dur.value(), cam)
+        except Exception:                            # noqa: BLE001 – drawing aid only
+            return
+        tr = QgsCoordinateTransform(frame.crs, self._canvas_crs(), QgsProject.instance())
+        ox, oy = frame.origin
+
+        def pts(xs, ys):
+            return [tr.transform(QgsPointXY(float(x) + ox, float(y) + oy)) for x, y in zip(xs, ys)]
+
+        def band(color, width, dashed=False):
+            b = QgsRubberBand(self.canvas, GEOM_LINE)
+            b.setColor(QColor(color))
+            b.setWidth(width)
+            if dashed:
+                b.setLineStyle(PEN_DASH)
+            self._cam_bands.append(b)
+            return b
+
+        step = max(1, len(dists) // 1500)               # enough points for a smooth line
+        cam_line = band('#1f78b4', 3)
+        cam_line.setToGeometry(QgsGeometry.fromPolylineXY(pts(path['cx'][::step], path['cy'][::step])),
+                               None)
+        look_line = band('#ff7f00', 2, dashed=True)
+        look_line.setToGeometry(QgsGeometry.fromPolylineXY(pts(path['tx'][::step], path['ty'][::step])),
+                                None)
+        sight = band('#606060', 1)
+        lines = [pts([path['cx'][i], path['tx'][i]], [path['cy'][i], path['ty'][i]])
+                 for i in range(0, len(dists), fps)]
+        sight.setToGeometry(QgsGeometry.fromMultiPolylineXY(lines), None)
 
     def _remove_canvas_items(self):
         if self._vmarker is not None:
@@ -661,6 +744,9 @@ class MapReelDialog(QDialog):
         if self._rubber is not None:
             self.canvas.scene().removeItem(self._rubber)
             self._rubber = None
+        for b in self._cam_bands:
+            self.canvas.scene().removeItem(b)
+        self._cam_bands = []
 
     # ------------------------------------------------------------- views
     def _canvas_view_merc(self):
@@ -681,9 +767,9 @@ class MapReelDialog(QDialog):
     def _style(self):
         return {
             'line_color': self.btn_line_color.color(),
-            'line_width': self.sp_line_width.value(),
+            'line_width': self._px(self.sp_line_width.value()),
             'marker_color': self.btn_color.color(),
-            'marker_size': self.sp_msize.value() if self.chk_marker.isChecked() else 0,
+            'marker_size': self._px(self.sp_msize.value()) if self.chk_marker.isChecked() else 0,
         }
 
     def _zoom_job(self, aspect):
@@ -697,7 +783,7 @@ class MapReelDialog(QDialog):
             start=(cx, cy, w0),
             target=(self.target.x(), self.target.y()),
             end_width=w1, aspect=aspect,
-            fps=self.sp_fps.value(), seconds=self.sp_dur.value(),
+            fps=self._fps(), seconds=self.sp_dur.value(),
             hold_start=self.sp_hold0.value(), hold_end=self.sp_hold1.value(),
             easing=self.cb_ease.currentData(),
             reverse=self.chk_reverse.isChecked())
@@ -713,7 +799,7 @@ class MapReelDialog(QDialog):
         coords = self._route_coords()
         frames = compute_route_frames(
             coords, aspect,
-            fps=self.sp_fps.value(), seconds=self.sp_dur.value(),
+            fps=self._fps(), seconds=self.sp_dur.value(),
             hold_start=self.sp_hold0.value(), hold_end=self.sp_hold1.value(),
             easing=self.cb_ease.currentData(),
             camera=self.cb_camera.currentData(),
@@ -733,13 +819,27 @@ class MapReelDialog(QDialog):
             style['ghost'] = coords
         return extents, overlays, style, 'route.mp4'
 
-    def _render(self):
+    def _fps(self):
+        """Frame rate of the current job (reduced for a preview)."""
+        fps = self.sp_fps.value()
+        return max(4, int(round(fps / float(PREVIEW_FPS_DIV)))) if self._preview else fps
+
+    def _px(self, value):
+        """Line widths and marker sizes in pixels, scaled for a preview."""
+        return max(1, int(round(value * PREVIEW_SCALE))) if self._preview else value
+
+    def _render(self, preview=False):
         out_dir = self.fw_out.filePath().strip()
         if not out_dir:
             self._warn(self.tr('Please choose an output folder.'))
             return
-
+        self._preview = bool(preview)
         width, height = (int(v) for v in self.cb_size.currentData().split('x'))
+        if self._preview:
+            out_dir = os.path.join(out_dir, PREVIEW_DIR)
+            width = max(320, int(round(width * PREVIEW_SCALE / 2)) * 2)
+            height = max(180, int(round(height * PREVIEW_SCALE / 2)) * 2)
+        self._job_dir = out_dir
         if self._mode() == 'flight3d':
             self._render_flight(out_dir, width, height)
             return
@@ -748,6 +848,8 @@ class MapReelDialog(QDialog):
         if job is None:
             return
         extents, overlays, style, self._mp4_name = job
+        if self._preview:
+            self._mp4_name = 'preview.mp4'
 
         if not self._prepare_out_dir(out_dir):
             return
@@ -770,7 +872,7 @@ class MapReelDialog(QDialog):
     def _prepare_out_dir(self, out_dir):
         os.makedirs(out_dir, exist_ok=True)
         old = sorted(glob.glob(os.path.join(out_dir, 'frame_*.png')))
-        if old:
+        if old and not self._preview:          # the preview folder is replaced without asking
             res = QMessageBox.question(
                 self, self.tr('MapReel'),
                 self.tr('Delete {} existing frame_*.png files in this folder?').format(len(old)))
@@ -801,9 +903,10 @@ class MapReelDialog(QDialog):
             'margin': self.sp_margin.value() * 1000.0,
             'texture_px': self.cb_tex.currentData(),
             'detail_res': self.cb_detail.currentData(),
-            'corridor': max(800.0, 1.5 * self.sp_cam_dist.value()),
+            # in 500 m steps, so small camera changes keep the export reusable
+            'corridor': max(800.0, math.ceil(1.5 * self.sp_cam_dist.value() / 500.0) * 500.0),
             'vertical_scale': self.sp_vscale.value(),
-            'fps': self.sp_fps.value(),
+            'fps': self._fps(),
             'duration': self.sp_dur.value(),
             'hold_start': self.sp_hold0.value(),
             'hold_end': self.sp_hold1.value(),
@@ -827,11 +930,17 @@ class MapReelDialog(QDialog):
             'intro_width': self.sp_intro_w.value() * 1000.0,
             'intro_seconds': self.sp_intro_dur.value(),
             'descent_seconds': self.sp_descent.value(),
-            'line_px': self.sp_line_width.value(),
-            'marker_px': self.sp_msize.value(),
+            'line_px': self._px(self.sp_line_width.value()),
+            'marker_px': self._px(self.sp_msize.value()),
+            'reuse_export': self.chk_reuse.isChecked(),
         }
+        if self._preview:
+            # fast: smaller map texture, no detail tiles, few samples
+            params['texture_px'] = min(params['texture_px'], 4096)
+            params['detail_res'] = 0
+            params['samples'] = min(params['samples'], 8 if params['engine'] == 'cycles' else 4)
         self._save_settings()
-        self._mp4_name = 'flight.mp4'
+        self._mp4_name = 'preview.mp4' if self._preview else 'flight.mp4'
         self.flight = FlightRunner(
             blender=blender, out_dir=out_dir, route=self._route_coords(), route_crs=MERC,
             dem_layer=dem, tex_layers=tex_layers, params=params,
@@ -851,7 +960,7 @@ class MapReelDialog(QDialog):
         self.progress.setValue(done)
 
     def _on_finished(self, ok, msg):
-        out_dir = self.fw_out.filePath()
+        out_dir = self._job_dir or self.fw_out.filePath()
         if not ok and self._mode() == 'flight3d' and self._running:
             self._busy(False)
             self.progress.setRange(0, 1)
@@ -859,7 +968,8 @@ class MapReelDialog(QDialog):
             self.lbl_info.setText(self.tr('3D flight failed.'))
             self._warn(msg)
             return
-        if ok and self.chk_mp4.isChecked() and self.chk_mp4.isEnabled():
+        want_mp4 = self._preview or self.chk_mp4.isChecked()
+        if ok and want_mp4 and self.ffmpeg_exe:
             self._run_ffmpeg(out_dir)
             return
         self._busy(False)
@@ -867,7 +977,7 @@ class MapReelDialog(QDialog):
 
     def _run_ffmpeg(self, out_dir):
         mp4 = os.path.join(out_dir, self._mp4_name)
-        args = ['-y', '-framerate', str(self.sp_fps.value()),
+        args = ['-y', '-framerate', str(self._fps()),
                 '-i', os.path.join(out_dir, 'frame_%04d.png'),
                 '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-crf', '18',
                 '-vf', 'pad=ceil(iw/2)*2:ceil(ih/2)*2', mp4]
@@ -885,6 +995,8 @@ class MapReelDialog(QDialog):
         if code == 0:
             self.lbl_info.setText(self.tr('Done: {}').format(mp4))
             self._update_play()
+            if self._preview:
+                self._open_video(mp4)
         else:
             err = bytes(self.ffmpeg.readAllStandardError()).decode(errors='replace')
             self.lbl_info.setText(self.tr('ffmpeg error (frames are complete anyway).'))
@@ -934,6 +1046,7 @@ class MapReelDialog(QDialog):
         self._running = busy
         self.progress.setVisible(True)
         self.btn_render.setEnabled(not busy)
+        self.btn_preview.setEnabled(not busy)
         self.btn_cancel.setVisible(busy)
         self._update_play()
 
@@ -955,6 +1068,9 @@ class MapReelDialog(QDialog):
         if not path or not os.path.isfile(path):
             self._update_play()
             return
+        self._open_video(path)
+
+    def _open_video(self, path):
         # default player of the operating system (Windows, macOS, Linux)
         if not QDesktopServices.openUrl(QUrl.fromLocalFile(path)):
             self._warn(self.tr('No program to play videos was found for {}').format(path))
@@ -998,6 +1114,8 @@ class MapReelDialog(QDialog):
             'engine': self.cb_engine.currentData(),
             'samples': self.sp_samples.value(),
             'trail': self.chk_trail.isChecked(),
+            'camera_path': self.chk_campath.isChecked(),
+            'reuse_export': self.chk_reuse.isChecked(),
             'intro': self.chk_intro.isChecked(),
             'intro_km': self.sp_intro_w.value(),
             'intro_seconds': self.sp_intro_dur.value(),
@@ -1054,6 +1172,8 @@ class MapReelDialog(QDialog):
         self.sp_line_m.setValue(s.value(SETTINGS + 'line_m', 20, type=int))
         self.sp_samples.setValue(s.value(SETTINGS + 'samples', 32, type=int))
         self.chk_trail.setChecked(s.value(SETTINGS + 'trail', True, type=bool))
+        self.chk_campath.setChecked(s.value(SETTINGS + 'camera_path', False, type=bool))
+        self.chk_reuse.setChecked(s.value(SETTINGS + 'reuse_export', True, type=bool))
         self.chk_intro.setChecked(s.value(SETTINGS + 'intro', False, type=bool))
         self.sp_intro_w.setValue(s.value(SETTINGS + 'intro_km', 800.0, type=float))
         self.sp_intro_dur.setValue(s.value(SETTINGS + 'intro_seconds', 6.0, type=float))

@@ -87,6 +87,8 @@ die Karte liegt als Textur darauf. Gerendert wird mit <b>Blender</b> (Version 4.
       der Spitze die Kamera hinschaut), <b>Bodenabstand</b> (die Kamera steigt vor Hängen rechtzeitig),
       <b>Objektiv</b> (klein = Weitwinkel) und <b>Glättung</b> der Kamerabewegung.</li>
   <li><b>Spur</b>: <b>Wachsende Spur anzeigen</b> – ausschalten, um den Flug ohne Routenlinie zu sehen (der Marker lässt sich separat ausschalten).</li>
+  <li><b>Kamerabahn</b>: zeigt die Kamerabahn (blau), den Blickpunkt (orange) und jede Sekunde eine Blicklinie (grau) in der Karte, laufend aktualisiert beim Ändern der Kamera- und Zeiteinstellungen – eine schnelle Kontrolle ohne Rendern.</li>
+  <li><b>Export</b>: <b>Export wiederverwenden, wenn Gelände und Karte unverändert sind</b>. Gelände, Kartentextur und Detailkacheln bleiben im Ausgabeordner; solange Route, Höhenmodell, Kartenlayer (samt Stil) und Export-Einstellungen gleich bleiben, startet ein neues Rendern direkt Blender.</li>
   <li><b>Intro</b> (optional): <b>Zuerst von weit weg auf den Start des Wegs zoomen</b>. Das Video beginnt dann mit einem Karten-Zoom aus einer Übersicht der gewählten <b>Startbreite</b> (z. B. 800 km für ein ganzes Land) auf den Startpunkt (Dauer <b>Zoom</b>). Er geht mit einer Überblendung in das 3D-Gelände von senkrecht oben über, und die Kamera dreht sich und <b>sinkt</b> zur Verfolgerkamera, während der Flug schon beginnt – sie gleitet ohne Halt in den Flug über. Der Zoom verwendet dieselben Layer wie die Geländetextur; der Marker zeigt den Startpunkt.</li>
   <li><b>Blender</b>: Programmdatei, wird automatisch gesucht. <b>Render-Engine</b>: Cycles (beste Qualität,
       nutzt NVIDIA-Grafikkarten automatisch) oder Eevee (schnell, braucht eine Grafikkarte).</li>
@@ -123,6 +125,9 @@ Full-HD-Frame je nach Rechner mehrere Sekunden, mit einer Grafikkarte deutlich w
 </table>
 <p>Alle Einstellungen werden gespeichert und beim nächsten Öffnen wiederhergestellt.
 Mit <b>Abbrechen</b> wird ein laufender Vorgang gestoppt; die bis dahin geschriebenen Frames bleiben erhalten.</p>
+
+<h2><a name="preview">Vorschau</a></h2>
+<p><b>Vorschau</b> rendert einen schnellen Test der aktuellen Einstellungen: ein Viertel der Bildgrösse, ein Drittel der Bildrate (gleiches Tempo) und beim 3D-Flug eine kleinere Kartentextur ohne Detailkacheln und wenige Samples. Die Bilder kommen in den Unterordner <code>preview</code> des Ausgabeordners (wird jedes Mal ersetzt, die fertigen Bilder bleiben unberührt); <code>preview.mp4</code> wird erzeugt und sofort im Videoplayer geöffnet. Eine 3D-Vorschau ist typischerweise 20- bis 50-mal schneller als das endgültige Rendern.</p>
 
 <h2>Verwendung in Kdenlive</h2>
 <ul>

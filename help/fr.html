@@ -87,6 +87,8 @@ la carte étant plaquée dessus. Le rendu est fait par <b>Blender</b> (version 4
       (distance devant la tête que vise la caméra), <b>marge au sol</b> (la caméra monte à temps devant les pentes),
       <b>Objectif</b> (petit = grand angle) et <b>lissage</b> du mouvement.</li>
   <li><b>Trace</b> : <b>Afficher la trace qui grandit</b> – à désactiver pour voir le vol sans la ligne de l’itinéraire (le marqueur se désactive séparément).</li>
+  <li><b>Trajectoire caméra</b> : affiche dans la carte la trajectoire de la caméra (bleu), le point visé (orange) et une ligne de visée par seconde (gris), mise à jour pendant que vous modifiez les réglages de caméra et de durée – un contrôle rapide sans rendu.</li>
+  <li><b>Export</b> : <b>Réutiliser l’export si le relief et la carte sont inchangés</b>. Relief, texture et tuiles de détail restent dans le dossier de sortie ; tant que l’itinéraire, le modèle de terrain, les couches (avec leur style) et les réglages d’export ne changent pas, un nouveau rendu démarre directement Blender.</li>
   <li><b>Intro</b> (optionnel) : <b>D’abord zoomer de très loin sur le départ de l’itinéraire</b>. La vidéo commence alors par un zoom cartographique depuis une vue d’ensemble de la <b>Largeur de départ</b> choisie (p. ex. 800 km pour un pays entier) jusqu’au point de départ (durée du <b>zoom</b>). Il se fond dans le relief 3D vu à la verticale, puis la caméra pivote et <b>descend</b> vers la caméra de poursuite pendant que le vol commence déjà ; elle glisse ainsi dans le vol sans s’arrêter. Le zoom utilise les mêmes couches que la texture du relief ; le marqueur indique le point de départ.</li>
   <li><b>Blender</b> : exécutable, trouvé automatiquement. <b>Moteur de rendu</b> : Cycles (meilleure qualité,
       utilise automatiquement les cartes NVIDIA) ou Eevee (rapide, nécessite une carte graphique).</li>
@@ -123,6 +125,9 @@ une image Full HD prend plusieurs secondes selon l'ordinateur, beaucoup moins av
 </table>
 <p>Tous les paramètres sont enregistrés et restaurés à la prochaine ouverture.
 <b>Annuler</b> arrête le traitement en cours ; les images déjà écrites sont conservées.</p>
+
+<h2><a name="preview">Aperçu</a></h2>
+<p><b>Aperçu</b> génère un test rapide des réglages actuels : un quart de la taille d’image, un tiers de la fréquence d’images (même rythme) et, pour le vol 3D, une texture plus petite sans tuiles de détail et peu d’échantillons. Les images vont dans le sous-dossier <code>preview</code> du dossier de sortie (remplacé à chaque fois, les images finales ne sont pas touchées) ; <code>preview.mp4</code> est créé et ouvert aussitôt dans le lecteur vidéo. Un aperçu 3D est en général 20 à 50 fois plus rapide que le rendu final.</p>
 
 <h2>Utilisation dans Kdenlive</h2>
 <ul>

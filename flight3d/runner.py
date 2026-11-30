@@ -19,12 +19,14 @@ Everything is asynchronous: the texture is rendered with a parallel map
 render job, Blender runs as a QProcess; progress is parsed from its output.
 """
 
+import hashlib
+import json
 import math
 import os
 import re
 import shutil
 
-from qgis.core import QgsMapRendererParallelJob
+from qgis.core import QgsMapLayerStyle, QgsMapRendererParallelJob
 from qgis.PyQt.QtCore import QObject, QProcess, pyqtSignal
 from qgis.PyQt.QtGui import QColor, QImage, QPainter
 
@@ -34,6 +36,8 @@ from ..renderer import FrameRenderer
 from . import exporter
 
 INTRO_DIR = 'intro'
+EXPORT_CACHE = 'export.json'
+EXPORT_VERSION = 1          # raise when the export format changes
 
 FRAME_RE = re.compile(r'\[map-reel\] frame (\d+)/(\d+)')
 
@@ -79,10 +83,18 @@ class FlightRunner(QObject):
     # -- public -----------------------------------------------------------
     def start(self):
         try:
-            self.status.emit(self.tr('Exporting terrain …'))
             frame = exporter.LocalFrame(self.route, self.route_crs)
             self._frame = frame
             self._local_route = frame.to_local(self.route, self.route_crs)
+            if self._load_export():
+                self.status.emit(self.tr('Terrain and map unchanged – reusing the export'))
+                self._after_export()
+                return
+            self.status.emit(self.tr('Exporting terrain …'))
+            try:                       # an interrupted export must never look reusable
+                os.remove(os.path.join(self.out_dir, EXPORT_CACHE))
+            except OSError:
+                pass
             bounds = exporter.scene_bounds(self._local_route, self.params['margin'])
             self._vertex_bounds, self._edge_bounds, shape = exporter.export_dem(
                 self.dem_layer, frame, bounds, os.path.join(self.out_dir, 'dem.npy'))
@@ -141,10 +153,8 @@ class FlightRunner(QObject):
         if self._cancelled:
             return
         if not self._tiles:
-            if self.params.get('intro'):
-                self._start_intro()
-            else:
-                self._start_blender()
+            self._save_export()
+            self._after_export()
             return
         (tx, ty), bounds = self._tiles[0]
         done = self._tile_total - len(self._tiles)
@@ -168,6 +178,70 @@ class FlightRunner(QObject):
             return
         self._tile_done.append({'tx': tx, 'ty': ty, 'file': rel})
         self._next_tile()
+
+    def _after_export(self):
+        if self.params.get('intro'):
+            self._start_intro()
+        else:
+            self._start_blender()
+
+    # -- export cache: skip terrain and map export when nothing changed ----
+    def _export_key(self):
+        """Fingerprint of everything that goes into dem.npy, texture.png and
+        the detail tiles: route, terrain, map layers with their styles and
+        the export settings. Camera, timing and render settings are not part
+        of it – changing them re-renders without exporting again."""
+        def style(layer):
+            try:
+                st = QgsMapLayerStyle()
+                st.readFromLayer(layer)
+                return hashlib.sha256(st.xmlData().encode('utf-8')).hexdigest()
+            except Exception:                        # noqa: BLE001 – no style: never reuse
+                return os.urandom(8).hex()
+
+        p = self.params
+        data = {
+            'v': EXPORT_VERSION,
+            'crs': self._frame.crs.authid(), 'origin': list(self._frame.origin),
+            'route': [[round(x, 1), round(y, 1)] for x, y in self._local_route],
+            'dem': [self.dem_layer.id(), self.dem_layer.source(), style(self.dem_layer)],
+            'layers': [[lyr.id(), lyr.source(), style(lyr)] for lyr in self.tex_layers],
+            'background': self.background.name() if self.background is not None else '',
+            'margin': p['margin'], 'texture_px': p['texture_px'],
+            'detail_res': p.get('detail_res') or 0, 'corridor': p['corridor'],
+        }
+        return hashlib.sha256(json.dumps(data, sort_keys=True).encode('utf-8')).hexdigest()
+
+    def _load_export(self):
+        if not self.params.get('reuse_export', True):
+            return False
+        path = os.path.join(self.out_dir, EXPORT_CACHE)
+        try:
+            with open(path, encoding='utf-8') as fh:
+                cache = json.load(fh)
+            if cache.get('key') != self._export_key():
+                return False
+            files = ['dem.npy', 'texture.png'] + [t['file'] for t in cache['tiles']]
+            if not all(os.path.isfile(os.path.join(self.out_dir, f)) for f in files):
+                return False
+            self._vertex_bounds = tuple(cache['vertex_bounds'])
+            self._edge_bounds = tuple(cache['edge_bounds'])
+            self._shape = tuple(cache['shape'])
+            self._tile_cells = cache['tile_cells']
+            self._tile_done = cache['tiles']
+            return True
+        except (OSError, ValueError, KeyError, TypeError):
+            return False
+
+    def _save_export(self):
+        cache = {'key': self._export_key(), 'vertex_bounds': list(self._vertex_bounds),
+                 'edge_bounds': list(self._edge_bounds), 'shape': list(self._shape),
+                 'tile_cells': self._tile_cells, 'tiles': self._tile_done}
+        try:
+            with open(os.path.join(self.out_dir, EXPORT_CACHE), 'w', encoding='utf-8') as fh:
+                json.dump(cache, fh)
+        except OSError:
+            pass                                     # only a cache
 
     # -- intro: 2D zoom from far away onto the start of the route ---------
     def _start_intro(self):

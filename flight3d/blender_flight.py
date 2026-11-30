@@ -44,6 +44,10 @@ if not argv:
     sys.exit('usage: blender -b -P blender_flight.py -- scene.json [--frames A:B] [--save-blend]')
 SCENE_JSON = os.path.abspath(argv[0])
 BASE = os.path.dirname(SCENE_JSON)
+for _d in (os.path.dirname(os.path.abspath(globals().get('__file__', SCENE_JSON))), BASE):
+    if os.path.isfile(os.path.join(_d, 'rig.py')) and _d not in sys.path:
+        sys.path.insert(0, _d)
+import rig  # noqa: E402  – camera rig shared with the plugin
 FRAME_RANGE = None
 SAVE_BLEND = '--save-blend' in argv
 if '--frames' in argv:
@@ -87,20 +91,10 @@ def height(x, y):
 
 
 # ------------------------------------------------------------------ route
-route = np.array(S['route'], dtype=np.float64)          # (n, 2)
-seg = np.hypot(*np.diff(route, axis=0).T)
-keep = np.concatenate([[True], seg > 1e-6])
-route = route[keep]
-cum = np.concatenate([[0.0], np.cumsum(np.hypot(*np.diff(route, axis=0).T))])
-LENGTH = float(cum[-1])
-
-
-def along(d):
-    """Point(s) at distance d along the route."""
-    d = np.clip(np.asarray(d, dtype=np.float64), 0, LENGTH)
-    x = np.interp(d, cum, route[:, 0])
-    y = np.interp(d, cum, route[:, 1])
-    return x, y
+ROUTE = rig.Route(S['route'])
+route = ROUTE.xy
+LENGTH = ROUTE.length
+along = ROUTE.along
 
 
 # ------------------------------------------------------------------ clean scene
@@ -108,9 +102,8 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
 scene.unit_settings.system = 'METRIC'
 fps = int(ANI['fps'])
-n_hold0 = int(round(ANI.get('hold_start', 0) * fps))
-n_move = max(2, int(round(ANI['duration'] * fps)))
-n_hold1 = int(round(ANI.get('hold_end', 0) * fps))
+n_hold0, n_move, n_hold1 = rig.frame_counts(fps, ANI['duration'], ANI.get('hold_start', 0),
+                                            ANI.get('hold_end', 0))
 N = n_hold0 + n_move + n_hold1
 # Optional intro: the plugin renders a 2D zoom from far away onto the start
 # of the route and cross-fades into this render. The zoom never stops:
@@ -128,17 +121,8 @@ scene.frame_start, scene.frame_end = 0, NT - 1     # frame i -> frame_%04d.png
 scene.render.fps = fps
 
 
-def ease(t):
-    kind = ANI.get('easing', 'linear')
-    if kind == 'smooth':
-        return t * t * (3 - 2 * t)
-    if kind == 'smoother':
-        return t * t * t * (t * (t * 6 - 15) + 10)
-    return t
-
-
-dists = np.array([LENGTH * ease(min(max((i - n_hold0) / (n_move - 1), 0.0), 1.0))
-                  for i in range(N)])
+dists = rig.head_distances(LENGTH, fps, ANI['duration'], ANI.get('hold_start', 0),
+                           ANI.get('hold_end', 0), ANI.get('easing', 'linear'))
 
 # ------------------------------------------------------------------ terrain mesh
 # The terrain is one overview mesh (map texture over the whole area) plus,
@@ -380,101 +364,12 @@ if STY.get('marker', True):
 dist = float(CAM['distance'])            # metres behind the look-at point (horizontal)
 cam_h = float(CAM['height'])             # metres above the look-at point
 look = float(CAM['lookahead'])
-smooth_m = float(CAM['heading_smooth'])
 clear = float(CAM['clearance'])
-smooth_f = max(1, int(round(float(CAM.get('smooth_seconds', 1.5)) * fps)))
-
-
-def moving_average(a, k):
-    if k <= 1:
-        return a
-    pad = np.pad(a, (k, k), mode='edge')
-    ker = np.ones(2 * k + 1) / (2 * k + 1)
-    return np.convolve(pad, ker, mode='same')[k:-k]
-
-
-# A calm camera rig: the camera does not follow every wiggle of the route.
-# 1. The route is smoothed along its length (Gaussian). The smoothing length
-#    grows with the flight speed and the smoothing setting, but is at least
-#    about the camera distance.
-# 2. The look-at point and the viewing direction come from that smooth rig
-#    line. It may deviate from the real route only so far that the head of
-#    the trail stays well inside the picture.
-# 3. Position, direction and heights are then smoothed over time.
-move_s = max(n_move / fps, 1e-6)
-speed = LENGTH / move_s                                      # route metres per video second
-sigma = float(np.clip(0.5 * speed * float(CAM.get('smooth_seconds', 1.5)), 0.75 * dist, 3.0 * dist))
-sigma = min(sigma, LENGTH / 4) if LENGTH > 0 else sigma
-step = max(2.0, sigma / 12)
-rs = np.arange(0.0, LENGTH + step, step)
-rx, ry = along(rs)
-half = int(np.ceil(3 * sigma / step))
-ker = np.exp(-0.5 * (np.arange(-half, half + 1) * step / sigma) ** 2)
-ker /= ker.sum()
-srx = np.convolve(np.pad(rx, half, mode='reflect', reflect_type='odd'), ker, mode='valid')
-sry = np.convolve(np.pad(ry, half, mode='reflect', reflect_type='odd'), ker, mode='valid')
-
-
-def rig_at(d):
-    d = np.clip(d, 0, LENGTH)
-    return np.interp(d, rs, srx), np.interp(d, rs, sry)
-
-
-def clamp_to(x, y, rx_, ry_, max_d):
-    """Soft limit of the distance to (rx_, ry_): max_d * tanh(d / max_d).
-    Smooth (no kinks) and never larger than max_d."""
-    dx, dy = x - rx_, y - ry_
-    dd = np.hypot(dx, dy)
-    if max_d <= 0:
-        return rx_.copy(), ry_.copy()
-    k = np.where(dd > 1e-9, max_d * np.tanh(dd / max_d) / np.maximum(dd, 1e-9), 1.0)
-    return rx_ + dx * k, ry_ + dy * k
-
-
-ld = dists + look
-
-
-def smoothed_route(sig):
-    """Route smoothed along its length with a Gaussian of sigma sig metres."""
-    st = max(1.0, sig / 12)
-    d = np.arange(0.0, LENGTH + st, st)
-    x, y = along(d)
-    hw = int(np.ceil(3 * sig / st))
-    kk = np.exp(-0.5 * (np.arange(-hw, hw + 1) * st / sig) ** 2)
-    kk /= kk.sum()
-    xs_ = np.convolve(np.pad(x, hw, mode='reflect', reflect_type='odd'), kk, mode='valid')
-    ys_ = np.convolve(np.pad(y, hw, mode='reflect', reflect_type='odd'), kk, mode='valid')
-    return lambda q: (np.interp(np.clip(q, 0, LENGTH), d, xs_), np.interp(np.clip(q, 0, LENGTH), d, ys_))
-
-
-# Reference "near the route": lightly smoothed in SPACE (removes GPS noise and
-# tiny zigzags, keeps the bends). Smoothing in time would smear kilometres of
-# route at fast flights.
-near = smoothed_route(max(0.12 * dist, 4 * step))
-qx, qy = near(ld)
-# allowed distance of the look-at point from the route: the head (behind the
-# look-at point by `look`) must stay inside the picture
-hfov2 = math.atan(18.0 / float(CAM.get('lens', 24)))           # half horizontal FOV, 36 mm sensor
-max_dev = max(0.0, 0.6 * math.tan(hfov2) * dist - look)
-max_dev = min(max_dev, 0.6 * dist)
-tx, ty = rig_at(ld)                                          # spatially smoothed rig point
-tx, ty = moving_average(tx, smooth_f), moving_average(ty, smooth_f)      # temporally smoothed
-short = max(1, smooth_f // 3)
-for _ in range(6):                                           # alternate: stay near, stay smooth
-    tx, ty = clamp_to(tx, ty, qx, qy, max_dev)
-    tx, ty = moving_average(tx, short), moving_average(ty, short)
-tx, ty = clamp_to(tx, ty, qx, qy, max_dev)                   # hard guarantee last
-
-# viewing direction = direction in which the calm look-at point moves
-vx, vy = np.gradient(tx), np.gradient(ty)
-ax, ay = rig_at(ld - sigma * 0.5)
-bx, by = rig_at(ld + sigma * 0.5)
-still = np.hypot(vx, vy) < 1e-3                              # holds: use the rig line direction
-vx, vy = np.where(still, bx - ax, vx), np.where(still, by - ay, vy)
-hdg = moving_average(np.unwrap(np.arctan2(vx, vy)), smooth_f)
+moving_average = rig.moving_average
+RIG = rig.chase_path(ROUTE, dists, fps, ANI['duration'], CAM)
+tx, ty, hdg, cx, cy = RIG['tx'], RIG['ty'], RIG['hdg'], RIG['cx'], RIG['cy']
+sigma, max_dev, smooth_f = RIG['sigma'], RIG['max_dev'], RIG['smooth_f']
 tz = moving_average(height(tx, ty), smooth_f)
-cx = tx - np.sin(hdg) * dist
-cy = ty - np.cos(hdg) * dist
 cz = tz + cam_h
 # clearance: check the terrain under the camera and halfway to the target
 for f in (0.0, 0.25, 0.5):

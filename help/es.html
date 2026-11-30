@@ -85,6 +85,8 @@ produce el movimiento contrario.</p>
       (a qué distancia delante de la punta mira la cámara), <b>margen al suelo</b> (la cámara sube a tiempo ante
       pendientes), <b>Objetivo</b> (pequeño = gran angular) y <b>suavizado</b> del movimiento.</li>
   <li><b>Traza</b>: <b>Mostrar la traza que crece</b> – desactívela para ver el vuelo sin la línea de la ruta (el marcador se desactiva por separado).</li>
+  <li><b>Trayectoria de cámara</b>: muestra en el mapa la trayectoria de la cámara (azul), el punto de mira (naranja) y una línea de visión por segundo (gris), actualizada mientras cambia los ajustes de cámara y tiempo – una comprobación rápida sin renderizar.</li>
+  <li><b>Exportación</b>: <b>Reutilizar la exportación si el terreno y el mapa no cambian</b>. Terreno, textura y teselas de detalle se guardan en la carpeta de salida; mientras la ruta, el modelo de elevación, las capas (con su estilo) y los ajustes de exportación sean los mismos, un nuevo render inicia Blender directamente.</li>
   <li><b>Intro</b> (opcional): <b>Primero hacer zoom desde muy lejos al inicio de la ruta</b>. El vídeo empieza entonces con un zoom de mapa desde una vista general del <b>Ancho inicial</b> elegido (p. ej. 800 km para todo un país) hasta el punto de inicio (duración del <b>zoom</b>). Se funde con el terreno 3D visto desde arriba, y la cámara gira y <b>desciende</b> hacia la cámara de persecución mientras el vuelo ya empieza, de modo que pasa al vuelo sin detenerse. El zoom usa las mismas capas que la textura del terreno; el marcador indica el punto de inicio.</li>
   <li><b>Blender</b>: ejecutable, se busca automáticamente. <b>Motor de render</b>: Cycles (mejor calidad, usa
       tarjetas NVIDIA automáticamente) o Eevee (rápido, necesita tarjeta gráfica).</li>
@@ -121,6 +123,9 @@ fotograma Full HD tarda varios segundos según el equipo, mucho menos con tarjet
 </table>
 <p>Todos los ajustes se guardan y se restauran la próxima vez que se abre el diálogo.
 <b>Cancelar</b> detiene el proceso en curso; los fotogramas ya escritos se conservan.</p>
+
+<h2><a name="preview">Vista previa</a></h2>
+<p><b>Vista previa</b> renderiza una prueba rápida de los ajustes actuales: un cuarto del tamaño de imagen, un tercio de la frecuencia de fotogramas (mismo ritmo) y, en el vuelo 3D, una textura más pequeña sin teselas de detalle y pocas muestras. Los fotogramas van a la subcarpeta <code>preview</code> de la carpeta de salida (se reemplaza cada vez; los fotogramas finales no se tocan); se crea <code>preview.mp4</code> y se abre enseguida en el reproductor. Una vista previa 3D suele ser de 20 a 50 veces más rápida que el render final.</p>
 
 <h2>Uso en Kdenlive</h2>
 <ul>
