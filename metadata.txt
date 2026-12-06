@@ -25,6 +25,7 @@ changelog=
     - Map sizes of all zooms can be entered as width in km or as scale 1:N (zoom end, new optional fixed zoom start, view while following a route, start of the 3D intro); scale = true ground scale of the picture at 96 dpi
     - Zoom to point: the target point is optional; Use current view as end takes the end view, and without a target point the zoom runs from the start view to the end view (end frame shown dashed in the map); Clear removes the target point
     - Also create MP4 is on by default (when ffmpeg is available)
+    - Smooth map rendering (default on): frames are cut with sub-pixel accuracy out of a few large master images (one per group of frames, cross-faded), so tiles, symbols and labels no longer jitter; zooms render much faster. Also used for the 3D intro zoom
     1.0.0
     - First stable release
     - Intro: the descent overlaps the start of the flight and merges into the moving chase camera (no stop between descent and flight)

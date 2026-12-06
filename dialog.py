@@ -310,11 +310,13 @@ class MapReelDialog(QDialog):
         row.addWidget(self.btn_color)
         row.addWidget(self.sp_msize)
         self.chk_mp4 = QCheckBox(self.tr('Also create MP4 (ffmpeg)'))
+        self.chk_mp4.setChecked(True)            # default on; off when ffmpeg is missing
         self.ffmpeg_exe = find_ffmpeg()
         self.lbl_ffmpeg = hint_label(
             self.tr('ffmpeg was not found, MP4 export is off; the PNG frames are still written. '
                     'Install ffmpeg (<a href="{}">ffmpeg.org</a>) and restart QGIS.').format(FFMPEG_URL))
         if not self.ffmpeg_exe:
+            self.chk_mp4.setChecked(False)
             self.chk_mp4.setEnabled(False)
             self.chk_mp4.setToolTip(self.tr('ffmpeg not found'))
         self.lbl_ffmpeg.setVisible(not self.ffmpeg_exe)
@@ -327,6 +329,13 @@ class MapReelDialog(QDialog):
                                         'scale covers a larger area in a larger video.'))
         self.cb_unit.currentIndexChanged.connect(self._on_unit_changed)
         fl.addRow(self.tr('Map size as:'), self.cb_unit)
+        self.chk_stable = QCheckBox(self.tr('Smooth map rendering (no jitter)'))
+        self.chk_stable.setChecked(True)
+        self.chk_stable.setToolTip(self.tr('Renders a few large map images and cuts the frames out of '
+                                           'them with sub-pixel accuracy: no jittering tiles, symbols '
+                                           'or labels, and much faster. Off: every frame is rendered '
+                                           'by QGIS on its own.'))
+        fl.addRow('', self.chk_stable)
         fl.addRow(self.tr('Folder:'), self.fw_out)
         fl.addRow('', row)
         fl.addRow('', self.chk_mp4)
@@ -951,7 +960,7 @@ class MapReelDialog(QDialog):
             layers=self.canvas.layers(), crs=MERC, size=(width, height),
             frames=extents, out_dir=out_dir,
             background=self.canvas.canvasColor(),
-            overlays=overlays, style=style, parent=self)
+            overlays=overlays, style=style, parent=self, stable=self.chk_stable.isChecked())
         self.renderer.progress.connect(self._on_progress)
         self.renderer.finished.connect(self._on_finished)
 
@@ -1025,6 +1034,7 @@ class MapReelDialog(QDialog):
             'line_px': self._px(self.sp_line_width.value()),
             'marker_px': self._px(self.sp_msize.value()),
             'reuse_export': self.chk_reuse.isChecked(),
+            'stable': self.chk_stable.isChecked(),
         }
         if self._preview:
             # fast: smaller map texture, no detail tiles, few samples
@@ -1210,6 +1220,7 @@ class MapReelDialog(QDialog):
             'samples': self.sp_samples.value(),
             'trail': self.chk_trail.isChecked(),
             'camera_path': self.chk_campath.isChecked(),
+            'stable': self.chk_stable.isChecked(),
             'reuse_export': self.chk_reuse.isChecked(),
             'intro': self.chk_intro.isChecked(),
             'intro_km': self.sz_intro.values()[0], 'intro_scale': self.sz_intro.values()[1],
@@ -1252,7 +1263,7 @@ class MapReelDialog(QDialog):
         self.btn_color.setColor(QColor(s.value(SETTINGS + 'marker_color', '#e31a1c')))
         self.sp_msize.setValue(s.value(SETTINGS + 'marker_size', 28, type=int))
         if self.chk_mp4.isEnabled():
-            self.chk_mp4.setChecked(s.value(SETTINGS + 'mp4', False, type=bool))
+            self.chk_mp4.setChecked(s.value(SETTINGS + 'mp4', True, type=bool))
         dem = QgsProject.instance().mapLayer(s.value(SETTINGS + 'dem_layer', '')) or self._guess_dem()
         if dem is not None:
             self.cb_dem.setLayer(dem)
@@ -1273,6 +1284,7 @@ class MapReelDialog(QDialog):
         self.sp_samples.setValue(s.value(SETTINGS + 'samples', 32, type=int))
         self.chk_trail.setChecked(s.value(SETTINGS + 'trail', True, type=bool))
         self.chk_campath.setChecked(s.value(SETTINGS + 'camera_path', False, type=bool))
+        self.chk_stable.setChecked(s.value(SETTINGS + 'stable', True, type=bool))
         self.chk_reuse.setChecked(s.value(SETTINGS + 'reuse_export', True, type=bool))
         self.chk_intro.setChecked(s.value(SETTINGS + 'intro', False, type=bool))
         self.sz_intro.set_values(s.value(SETTINGS + 'intro_km', 800.0, type=float),

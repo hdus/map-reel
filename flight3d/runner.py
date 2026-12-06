@@ -277,7 +277,7 @@ class FlightRunner(QObject):
         self._renderer = FrameRenderer(layers=self.tex_layers, crs=self._frame.crs,
                                        size=(width_px, height_px), frames=extents, out_dir=intro_dir,
                                        background=self.background, overlays=overlays, style=style,
-                                       parent=self)
+                                       parent=self, stable=p.get('stable', True))
         self._renderer.progress.connect(self.progress)
         self._renderer.finished.connect(self._on_intro)
         self._renderer.start()

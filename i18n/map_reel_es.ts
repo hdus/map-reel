@@ -67,18 +67,18 @@
 <context>
     <name>FrameRenderer</name>
     <message>
-        <location filename="../renderer.py" line="78" />
-        <location filename="../renderer.py" line="98" />
+        <location filename="../renderer.py" line="135" />
+        <location filename="../renderer.py" line="158" />
         <source>Cancelled</source>
         <translation>Cancelado</translation>
     </message>
     <message>
-        <location filename="../renderer.py" line="81" />
+        <location filename="../renderer.py" line="138" />
         <source>{} frames written</source>
         <translation>{} fotogramas escritos</translation>
     </message>
     <message>
-        <location filename="../renderer.py" line="111" />
+        <location filename="../renderer.py" line="249" />
         <source>Could not write {}</source>
         <translation>No se pudo escribir {}</translation>
     </message>
@@ -94,8 +94,8 @@
 <context>
     <name>MapReelDialog</name>
     <message>
-        <location filename="../dialog.py" line="969" />
-        <location filename="../dialog.py" line="1308" />
+        <location filename="../dialog.py" line="978" />
+        <location filename="../dialog.py" line="1320" />
         <source>MapReel</source>
         <translation>MapReel</translation>
     </message>
@@ -122,7 +122,7 @@
     <message>
         <location filename="../dialog.py" line="160" />
         <location filename="../dialog.py" line="212" />
-        <location filename="../dialog.py" line="636" />
+        <location filename="../dialog.py" line="645" />
         <source>– not set yet –</source>
         <translation>– aún no definido –</translation>
     </message>
@@ -169,7 +169,7 @@
     </message>
     <message>
         <location filename="../dialog.py" line="203" />
-        <location filename="../dialog.py" line="563" />
+        <location filename="../dialog.py" line="572" />
         <source>End width:</source>
         <translation>Ancho final:</translation>
     </message>
@@ -210,7 +210,7 @@
     </message>
     <message>
         <location filename="../dialog.py" line="186" />
-        <location filename="../dialog.py" line="562" />
+        <location filename="../dialog.py" line="571" />
         <source>Fixed start size:</source>
         <translation>Tamaño inicial fijo:</translation>
     </message>
@@ -271,13 +271,13 @@
     </message>
     <message>
         <location filename="../dialog.py" line="237" />
-        <location filename="../dialog.py" line="564" />
+        <location filename="../dialog.py" line="573" />
         <source>View width:</source>
         <translation>Ancho de vista:</translation>
     </message>
     <message>
         <location filename="../dialog.py" line="240" />
-        <location filename="../dialog.py" line="422" />
+        <location filename="../dialog.py" line="431" />
         <source>Averages the camera movement over this time span to avoid jerky turns</source>
         <translation>Promedia el movimiento de la cámara en este intervalo para evitar giros bruscos</translation>
     </message>
@@ -392,496 +392,506 @@
         <translation>Crear también MP4 (ffmpeg)</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="315" />
+        <location filename="../dialog.py" line="316" />
         <source>ffmpeg was not found, MP4 export is off; the PNG frames are still written. Install ffmpeg (&lt;a href="{}"&gt;ffmpeg.org&lt;/a&gt;) and restart QGIS.</source>
         <translation>No se encontró ffmpeg, la exportación MP4 está desactivada; las imágenes PNG se escriben igualmente. Instale ffmpeg (&lt;a href="{}"&gt;ffmpeg.org&lt;/a&gt;) y reinicie QGIS.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="319" />
+        <location filename="../dialog.py" line="321" />
         <source>ffmpeg not found</source>
         <translation>ffmpeg no encontrado</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="321" />
+        <location filename="../dialog.py" line="323" />
         <source>Resolution:</source>
         <translation>Resolución:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="323" />
+        <location filename="../dialog.py" line="325" />
         <source>Width in km</source>
         <translation>Ancho en km</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="324" />
+        <location filename="../dialog.py" line="326" />
         <source>Scale 1:N</source>
         <translation>Escala 1:N</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="325" />
+        <location filename="../dialog.py" line="327" />
         <source>How map sizes are entered for all zooms. The scale refers to the true ground scale of the picture at 96 dpi; the same scale covers a larger area in a larger video.</source>
         <translation>Cómo se introducen los tamaños de mapa en todos los zooms. La escala se refiere a la escala real sobre el terreno de la imagen a 96 dpi; la misma escala cubre un área mayor en un vídeo más grande.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="329" />
+        <location filename="../dialog.py" line="331" />
         <source>Map size as:</source>
         <translation>Tamaño del mapa como:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="330" />
+        <location filename="../dialog.py" line="332" />
+        <source>Smooth map rendering (no jitter)</source>
+        <translation>Renderizado suave del mapa (sin temblor)</translation>
+    </message>
+    <message>
+        <location filename="../dialog.py" line="334" />
+        <source>Renders a few large map images and cuts the frames out of them with sub-pixel accuracy: no jittering tiles, symbols or labels, and much faster. Off: every frame is rendered by QGIS on its own.</source>
+        <translation>Renderiza unas pocas imágenes grandes del mapa y recorta los fotogramas de ellas con precisión subpíxel: sin teselas, símbolos ni etiquetas temblorosos, y mucho más rápido. Desactivado: QGIS renderiza cada fotograma por separado.</translation>
+    </message>
+    <message>
+        <location filename="../dialog.py" line="339" />
         <source>Folder:</source>
         <translation>Carpeta:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="345" />
+        <location filename="../dialog.py" line="354" />
         <source>Render</source>
         <translation>Renderizar</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="346" />
+        <location filename="../dialog.py" line="355" />
         <source>Preview</source>
         <translation>Vista previa</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="347" />
+        <location filename="../dialog.py" line="356" />
         <source>Quick test: quarter size, a third of the frames, fast render settings; written to the subfolder "preview" and played right away</source>
         <translation>Prueba rápida: un cuarto del tamaño, un tercio de los fotogramas, ajustes de render rápidos; se guarda en la subcarpeta «preview» y se reproduce enseguida</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="351" />
+        <location filename="../dialog.py" line="360" />
         <source>Cancel</source>
         <translation>Cancelar</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="352" />
+        <location filename="../dialog.py" line="361" />
         <source>Play video</source>
         <translation>Reproducir vídeo</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="353" />
+        <location filename="../dialog.py" line="362" />
         <source>Open the MP4 in the default video player</source>
         <translation>Abrir el MP4 en el reproductor de vídeo predeterminado</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="355" />
+        <location filename="../dialog.py" line="364" />
         <source>Close</source>
         <translation>Cerrar</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="356" />
+        <location filename="../dialog.py" line="365" />
         <source>Help</source>
         <translation>Ayuda</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="365" />
+        <location filename="../dialog.py" line="374" />
         <source>3D flight</source>
         <translation>Vuelo 3D</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="369" />
+        <location filename="../dialog.py" line="378" />
         <source>Elevation model for the terrain, e.g. SRTM</source>
         <translation>Modelo de elevación del terreno, p. ej. SRTM</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="370" />
+        <location filename="../dialog.py" line="379" />
         <source>Elevation model:</source>
         <translation>Modelo de elevación:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="372" />
+        <location filename="../dialog.py" line="381" />
         <source>Terrain shown around the route</source>
         <translation>Terreno mostrado alrededor de la ruta</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="373" />
+        <location filename="../dialog.py" line="382" />
         <source>Surroundings:</source>
         <translation>Entorno:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="377" />
+        <location filename="../dialog.py" line="386" />
         <source>Resolution of the map draped on the terrain. Larger = sharper, but slower to export.</source>
         <translation>Resolución del mapa sobre el terreno. Mayor = más nítido, pero exportación más lenta.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="379" />
+        <location filename="../dialog.py" line="388" />
         <source>Map texture:</source>
         <translation>Textura del mapa:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="381" />
+        <location filename="../dialog.py" line="390" />
         <source>Off</source>
         <translation>Desactivado</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="383" />
+        <location filename="../dialog.py" line="392" />
         <source>{} m per pixel</source>
         <translation>{} m por píxel</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="384" />
+        <location filename="../dialog.py" line="393" />
         <source>Extra high-resolution map tiles in a corridor along the route, where the camera is close to the ground. Finer = sharper foreground, but more export time and memory.</source>
         <translation>Teselas de mapa adicionales de alta resolución en un corredor a lo largo de la ruta, donde la cámara está cerca del suelo. Más fino = primer plano más nítido, pero más tiempo de exportación y memoria.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="387" />
+        <location filename="../dialog.py" line="396" />
         <source>Detail along route:</source>
         <translation>Detalle a lo largo de la ruta:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="389" />
+        <location filename="../dialog.py" line="398" />
         <source>Vertical exaggeration of the terrain</source>
         <translation>Exageración vertical del terreno</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="390" />
+        <location filename="../dialog.py" line="399" />
         <source>Exaggeration:</source>
         <translation>Exageración:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="400" />
+        <location filename="../dialog.py" line="409" />
         <source>Horizontal distance of the camera behind the point it looks at</source>
         <translation>Distancia horizontal de la cámara detrás del punto observado</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="402" />
+        <location filename="../dialog.py" line="411" />
         <source>Camera height above that point</source>
         <translation>Altura de la cámara sobre ese punto</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="403" />
+        <location filename="../dialog.py" line="412" />
         <source>The camera looks at a point this far ahead of the head of the line</source>
         <translation>La cámara mira a un punto a esta distancia delante de la punta de la línea</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="405" />
+        <location filename="../dialog.py" line="414" />
         <source>Minimum height of the camera above the terrain</source>
         <translation>Altura mínima de la cámara sobre el terreno</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="408" />
+        <location filename="../dialog.py" line="417" />
         <source>height</source>
         <translation>altura</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="410" />
+        <location filename="../dialog.py" line="419" />
         <source>Camera distance:</source>
         <translation>Distancia de cámara:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="413" />
+        <location filename="../dialog.py" line="422" />
         <source>clearance</source>
         <translation>margen al suelo</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="415" />
+        <location filename="../dialog.py" line="424" />
         <source>Look ahead:</source>
         <translation>Anticipación:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="420" />
+        <location filename="../dialog.py" line="429" />
         <source>Focal length: small = wide angle</source>
         <translation>Distancia focal: pequeña = gran angular</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="426" />
+        <location filename="../dialog.py" line="435" />
         <source>smoothing</source>
         <translation>suavizado</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="428" />
+        <location filename="../dialog.py" line="437" />
         <source>Lens:</source>
         <translation>Objetivo:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="429" />
+        <location filename="../dialog.py" line="438" />
         <source>Width of the route line in the terrain</source>
         <translation>Ancho de la línea de ruta en el terreno</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="430" />
+        <location filename="../dialog.py" line="439" />
         <source>Line width:</source>
         <translation>Ancho de línea:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="431" />
+        <location filename="../dialog.py" line="440" />
         <source>Show the growing track</source>
         <translation>Mostrar la traza que crece</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="433" />
+        <location filename="../dialog.py" line="442" />
         <source>Off: the camera flies along the route without drawing it</source>
         <translation>Desactivado: la cámara recorre la ruta sin dibujarla</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="434" />
+        <location filename="../dialog.py" line="443" />
         <source>Track:</source>
         <translation>Traza:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="435" />
+        <location filename="../dialog.py" line="444" />
         <source>Show the camera path in the map</source>
         <translation>Mostrar la trayectoria de la cámara en el mapa</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="436" />
+        <location filename="../dialog.py" line="445" />
         <source>Blue: camera, orange: look-at point, grey: line of sight every second. Updated while you change the settings.</source>
         <translation>Azul: cámara, naranja: punto de mira, gris: línea de visión cada segundo. Se actualiza al cambiar los ajustes.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="438" />
+        <location filename="../dialog.py" line="447" />
         <source>Camera path:</source>
         <translation>Trayectoria de cámara:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="439" />
+        <location filename="../dialog.py" line="448" />
         <source>Reuse the export when terrain and map are unchanged</source>
         <translation>Reutilizar la exportación si el terreno y el mapa no cambian</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="441" />
+        <location filename="../dialog.py" line="450" />
         <source>Camera, timing and render settings can then be changed without exporting terrain and map texture again</source>
         <translation>Así se pueden cambiar los ajustes de cámara, tiempo y render sin volver a exportar el terreno y la textura</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="443" />
+        <location filename="../dialog.py" line="452" />
         <source>Export:</source>
         <translation>Exportación:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="446" />
+        <location filename="../dialog.py" line="455" />
         <source>First zoom in from far away to the start of the route</source>
         <translation>Primero hacer zoom desde muy lejos al inicio de la ruta</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="447" />
+        <location filename="../dialog.py" line="456" />
         <source>A map zoom from an overview (e.g. the whole country) onto the start point; it cross-fades into a view straight down in 3D, from which the camera descends into the flight.</source>
         <translation>Un zoom de mapa desde una vista general (p. ej. todo el país) hasta el punto de inicio; se funde con una vista 3D cenital desde la que la cámara desciende al vuelo.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="450" />
+        <location filename="../dialog.py" line="459" />
         <source>Intro:</source>
         <translation>Intro:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="452" />
+        <location filename="../dialog.py" line="461" />
         <source>Width (or scale) of the map at the beginning of the zoom</source>
         <translation>Ancho (o escala) del mapa al comienzo del zoom</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="456" />
+        <location filename="../dialog.py" line="465" />
         <source>Duration of the zoom</source>
         <translation>Duración del zoom</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="458" />
+        <location filename="../dialog.py" line="467" />
         <source>Duration of the descent from the view straight down into the chase position</source>
         <translation>Duración del descenso desde la vista cenital hasta la posición de persecución</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="462" />
+        <location filename="../dialog.py" line="471" />
         <source>zoom</source>
         <translation>zoom</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="464" />
+        <location filename="../dialog.py" line="473" />
         <source>descent</source>
         <translation>descenso</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="466" />
-        <location filename="../dialog.py" line="565" />
+        <location filename="../dialog.py" line="475" />
+        <location filename="../dialog.py" line="574" />
         <source>Start width:</source>
         <translation>Ancho inicial:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="474" />
+        <location filename="../dialog.py" line="483" />
         <source>Blender executable (version 4.2 or newer)</source>
         <translation>Ejecutable de Blender (versión 4.2 o posterior)</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="475" />
+        <location filename="../dialog.py" line="484" />
         <source>Blender:</source>
         <translation>Blender:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="477" />
+        <location filename="../dialog.py" line="486" />
         <source>Blender was not found. The 3D flight needs Blender 4.2 or newer: &lt;a href="{}"&gt;download it from blender.org&lt;/a&gt;, install it and choose the program file here.</source>
         <translation>No se encontró Blender. El vuelo 3D necesita Blender 4.2 o posterior: &lt;a href="{}"&gt;descárguelo de blender.org&lt;/a&gt;, instálelo y elija aquí el ejecutable.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="484" />
+        <location filename="../dialog.py" line="493" />
         <source>Cycles (best quality, GPU if available)</source>
         <translation>Cycles (mejor calidad, GPU si está disponible)</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="485" />
+        <location filename="../dialog.py" line="494" />
         <source>Eevee (fast, needs a graphics card)</source>
         <translation>Eevee (rápido, necesita tarjeta gráfica)</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="489" />
+        <location filename="../dialog.py" line="498" />
         <source>Cycles samples per pixel (denoised)</source>
         <translation>Muestras de Cycles por píxel (sin ruido)</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="493" />
+        <location filename="../dialog.py" line="502" />
         <source>Render engine:</source>
         <translation>Motor de render:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="562" />
+        <location filename="../dialog.py" line="571" />
         <source>Fixed start scale:</source>
         <translation>Escala inicial fija:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="563" />
+        <location filename="../dialog.py" line="572" />
         <source>End scale:</source>
         <translation>Escala final:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="564" />
+        <location filename="../dialog.py" line="573" />
         <source>View scale:</source>
         <translation>Escala de la vista:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="565" />
+        <location filename="../dialog.py" line="574" />
         <source>Start scale:</source>
         <translation>Escala inicial:</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="611" />
-        <location filename="../dialog.py" line="682" />
+        <location filename="../dialog.py" line="620" />
+        <location filename="../dialog.py" line="691" />
         <source>Please activate a vector layer in the Layers panel.</source>
         <translation>Active una capa vectorial en el panel de capas.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="617" />
+        <location filename="../dialog.py" line="626" />
         <source>{} features found – please select exactly one feature.</source>
         <translation>Se encontraron {} objetos – seleccione exactamente uno.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="622" />
+        <location filename="../dialog.py" line="631" />
         <source>Feature has no geometry.</source>
         <translation>El objeto no tiene geometría.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="642" />
+        <location filename="../dialog.py" line="651" />
         <source>End: centred on the target point</source>
         <translation>Final: centrado en el punto de destino</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="644" />
+        <location filename="../dialog.py" line="653" />
         <source>End: centre of the captured end view</source>
         <translation>Final: centro de la vista final tomada</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="646" />
+        <location filename="../dialog.py" line="655" />
         <source>End: set a target point or use a map view as end</source>
         <translation>Final: defina un punto de destino o use una vista del mapa como final</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="668" />
+        <location filename="../dialog.py" line="677" />
         <source>Click on the map to set the target point …</source>
         <translation>Haga clic en el mapa para definir el punto de destino …</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="688" />
+        <location filename="../dialog.py" line="697" />
         <source>{} features found – please select the line features of the route.</source>
         <translation>Se encontraron {} objetos – seleccione las líneas de la ruta.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="692" />
+        <location filename="../dialog.py" line="701" />
         <source>The selected feature is not a line.</source>
         <translation>El objeto seleccionado no es una línea.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="716" />
+        <location filename="../dialog.py" line="725" />
         <source>The line has too few vertices.</source>
         <translation>La línea tiene muy pocos vértices.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="721" />
+        <location filename="../dialog.py" line="730" />
         <source>{} – {:.1f} km, {} vertices</source>
         <translation>{} – {:.1f} km, {} vértices</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="724" />
+        <location filename="../dialog.py" line="733" />
         <source>{} lines joined</source>
         <translation>{} líneas unidas</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="727" />
+        <location filename="../dialog.py" line="736" />
         <source>{} gaps bridged with straight lines ({:.2f} km)</source>
         <translation>{} huecos salvados con líneas rectas ({:.2f} km)</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="845" />
+        <location filename="../dialog.py" line="854" />
         <source>captured (width ≈ {} km)</source>
         <translation>tomada (ancho ≈ {} km)</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="867" />
+        <location filename="../dialog.py" line="876" />
         <source>Please set a target point or use a map view as end.</source>
         <translation>Defina un punto de destino o use una vista del mapa como final.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="889" />
-        <location filename="../dialog.py" line="979" />
+        <location filename="../dialog.py" line="898" />
+        <location filename="../dialog.py" line="988" />
         <source>Please select a route (line feature) first.</source>
         <translation>Seleccione primero una ruta (objeto lineal).</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="926" />
+        <location filename="../dialog.py" line="935" />
         <source>Please choose an output folder.</source>
         <translation>Elija una carpeta de salida.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="961" />
+        <location filename="../dialog.py" line="970" />
         <source>Rendering {} frames …</source>
         <translation>Renderizando {} fotogramas …</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="970" />
+        <location filename="../dialog.py" line="979" />
         <source>Delete {} existing frame_*.png files in this folder?</source>
         <translation>¿Eliminar los {} archivos frame_*.png existentes en esta carpeta?</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="983" />
+        <location filename="../dialog.py" line="992" />
         <source>Please choose an elevation model.</source>
         <translation>Elija un modelo de elevación.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="987" />
+        <location filename="../dialog.py" line="996" />
         <source>Blender was not found. Install Blender 4.2 or newer and choose the program file.</source>
         <translation>No se encontró Blender. Instale Blender 4.2 o posterior y elija el ejecutable.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="1060" />
+        <location filename="../dialog.py" line="1070" />
         <source>3D flight failed.</source>
         <translation>El vuelo 3D falló.</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="1076" />
+        <location filename="../dialog.py" line="1086" />
         <source>Creating MP4 …</source>
         <translation>Creando MP4 …</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="1088" />
+        <location filename="../dialog.py" line="1098" />
         <source>Done: {}</source>
         <translation>Listo: {}</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="1094" />
-        <location filename="../dialog.py" line="1100" />
+        <location filename="../dialog.py" line="1104" />
+        <location filename="../dialog.py" line="1110" />
         <source>ffmpeg error (frames are complete anyway).</source>
         <translation>Error de ffmpeg (los fotogramas están completos de todos modos).</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="1135" />
+        <location filename="../dialog.py" line="1145" />
         <source>Cancelled</source>
         <translation>Cancelado</translation>
     </message>
     <message>
-        <location filename="../dialog.py" line="1168" />
+        <location filename="../dialog.py" line="1178" />
         <source>No program to play videos was found for {}</source>
         <translation>No se encontró ningún programa para reproducir vídeos para {}</translation>
     </message>
