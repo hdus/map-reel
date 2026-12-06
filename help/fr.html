@@ -30,17 +30,17 @@ est trop étroite, l'icône se trouve derrière la flèche <b>»</b>.</p>
 
 <h2><a name="zoom">Mode « Zoom vers un point »</a></h2>
 <ol>
-  <li>Définir le <b>Point cible</b> :
+  <li>Définir le <b>Point cible</b> (facultatif – sans point cible, le zoom va de la vue de départ à la vue finale, voir l’étape 3) :
     <ul>
       <li><b>Depuis la sélection</b> – entité sélectionnée de la couche active (pour les lignes/polygones,
           un point sur l'entité). Si la couche ne contient qu'une entité, aucune sélection n'est nécessaire.</li>
       <li><b>Cliquer sur la carte</b> – cliquer directement le point dans la carte.</li>
     </ul>
     Le point cible est affiché par une croix rouge dans la carte.</li>
-  <li>Zoomer sur la vue d'ensemble souhaitée et cliquer sur <b>Vue actuelle comme départ</b>.
+  <li>Zoomer sur la vue d'ensemble souhaitée et cliquer sur <b>Vue actuelle comme départ</b>. Avec <b>Taille de départ fixe</b> (ou <b>Échelle de départ fixe</b>), le zoom commence avec cette largeur ou cette échelle autour du centre de la vue de départ.
       Sans cette étape, la vue au moment du rendu sert de départ.</li>
   <li>Saisir la <b>Largeur finale</b> en km – la largeur réelle de la zone visible à la fin.
-      Ou zoomer sur la vue finale souhaitée et cliquer sur <b>Depuis la vue actuelle</b>.</li>
+      Ou zoomer sur la vue finale souhaitée et cliquer sur <b>Vue actuelle comme fin</b> : cela reprend sa taille et, si aucun point cible n’est défini, aussi son centre – le zoom va alors de la vue de départ à cette vue finale (cadre rouge pointillé dans la carte). <b>Effacer</b> supprime un point cible.</li>
   <li>Régler l'animation et la sortie (voir ci-dessous) puis cliquer sur <b>Générer</b>.</li>
 </ol>
 <p>Le zoom est logarithmique, sa vitesse paraît donc constante. Le point cible garde sa position
@@ -115,6 +115,7 @@ une image Full HD prend plusieurs secondes selon l'ordinateur, beaucoup moins av
 <h2>Paramètres de sortie</h2>
 <table>
   <tr><th>Paramètre</th><th>Signification</th></tr>
+  <tr><td>Taille de carte en</td><td><b>Largeur en km</b> ou <b>Échelle 1:N</b> pour tous les zooms (début et fin du zoom, vue en suivant l’itinéraire, début de l’intro 3D). L’échelle est l’échelle réelle au sol de l’image à 96 dpi : 1:25 000 montre 12,7 km sur une vidéo de 1920 pixels de large. La même échelle couvre une plus grande surface dans une vidéo plus grande ; les largeurs en km restent identiques.</td></tr>
   <tr><td>Résolution</td><td>Taille de l'image, p. ex. Full HD 1920×1080 ou 4K.</td></tr>
   <tr><td>Dossier</td><td>Dossier cible pour <code>frame_0000.png</code>, <code>frame_0001.png</code>, …
       Les images existantes du dossier sont supprimées après confirmation.</td></tr>

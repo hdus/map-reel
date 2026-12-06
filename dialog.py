@@ -46,6 +46,7 @@ from .flight3d import rig
 from .flight3d.exporter import LocalFrame
 from .flight3d.runner import FlightRunner
 from .help import plugin_metadata, show_help
+from .mapsize import UNIT_KM, UNIT_SCALE, MapSizeEdit
 from .renderer import FrameRenderer
 from .tools import find_blender, find_ffmpeg, resolve_program
 
@@ -86,6 +87,7 @@ class MapReelDialog(QDialog):
 
         self.target = None        # QgsPointXY in EPSG:3857
         self.start_view = None    # (cx, cy, width, height) in EPSG:3857
+        self.end_view = None      # (cx, cy) in EPSG:3857: end of the zoom without a target point
         self.route = None         # [(x, y), ...] in EPSG:3857
         self.renderer = None
         self.ffmpeg = None
@@ -119,6 +121,11 @@ class MapReelDialog(QDialog):
         for w in (self.chk_campath, self.chk_route_rev):
             w.toggled.connect(self._schedule_cam_path)
         self.cb_ease.currentIndexChanged.connect(self._schedule_cam_path)
+        # the end frame of a zoom without target point follows size and resolution
+        self.sz_end.valueChanged.connect(self._schedule_cam_path)
+        self.cb_size.currentIndexChanged.connect(self._schedule_cam_path)
+        self.cb_unit.currentIndexChanged.connect(self._schedule_cam_path)
+        self._update_end_label()
 
     # ------------------------------------------------------------------ UI
     def _build_ui(self):
@@ -146,7 +153,9 @@ class MapReelDialog(QDialog):
         lay.addLayout(fl)
 
         # --- zoom: target
-        self.grp_target = QGroupBox(self.tr('Target point'))
+        self.grp_target = QGroupBox(self.tr('Target point (optional)'))
+        self.grp_target.setToolTip(self.tr('Without a target point the zoom ends at the end view '
+                                           '(see View)'))
         gl = QVBoxLayout(self.grp_target)
         self.lbl_target = QLabel(self.tr('– not set yet –'))
         row = QHBoxLayout()
@@ -156,8 +165,12 @@ class MapReelDialog(QDialog):
         b_sel.clicked.connect(self._target_from_selection)
         b_pick = QPushButton(self.tr('Click on map'))
         b_pick.clicked.connect(self._start_pick)
+        b_clear = QPushButton(self.tr('Clear'))
+        b_clear.setToolTip(self.tr('Remove the target point and zoom to the end view instead'))
+        b_clear.clicked.connect(self._clear_target)
         row.addWidget(b_sel)
         row.addWidget(b_pick)
+        row.addWidget(b_clear)
         gl.addWidget(self.lbl_target)
         gl.addLayout(row)
         lay.addWidget(self.grp_target)
@@ -170,15 +183,27 @@ class MapReelDialog(QDialog):
         b_start.clicked.connect(self._capture_start)
         fl.addRow(self.tr('Start:'), self.lbl_start)
         fl.addRow('', b_start)
-        self.sp_end = self._kmspin(3.0)
-        self.sp_end.setToolTip(self.tr('Real width of the visible map area '
-                                       'at the end (measured at the target)'))
-        b_end = QPushButton(self.tr('From current view'))
+        self.chk_start_size = QCheckBox(self.tr('Fixed start size:'))
+        self.chk_start_size.setToolTip(self.tr('Start with this width or scale around the centre of '
+                                               'the start view instead of the extent of the view'))
+        self.sz_start = MapSizeEdit(500.0, tooltip=self.tr('Width or scale of the map at the start'))
+        self.sz_start.sp_scale.setValue(5000000.0)
+        self.chk_start_size.toggled.connect(self.sz_start.setEnabled)
+        self.sz_start.setEnabled(False)
+        fl.addRow(self.chk_start_size, self.sz_start)
+        self.sz_end = MapSizeEdit(3.0, tooltip=self.tr('Real width (or scale) of the visible map '
+                                                       'area at the end (measured at the target)'))
+        b_end = QPushButton(self.tr('Use current view as end'))
+        b_end.setToolTip(self.tr('Takes the size of the current map view; without a target point '
+                                 'also its centre as the end of the zoom'))
         b_end.clicked.connect(self._capture_end)
         row = QHBoxLayout()
-        row.addWidget(self.sp_end)
+        row.addWidget(self.sz_end)
         row.addWidget(b_end)
-        fl.addRow(self.tr('End width:'), row)
+        self.lbl_end = QLabel(self.tr('End width:'))
+        fl.addRow(self.lbl_end, row)
+        self.lbl_end_view = QLabel(self.tr('End: target point'))
+        fl.addRow('', self.lbl_end_view)
         lay.addWidget(self.grp_view)
 
         # --- route
@@ -202,13 +227,12 @@ class MapReelDialog(QDialog):
         self.lbl_camera = QLabel(self.tr('Camera:'))
         fl.addRow(self.lbl_camera, self.cb_camera)
 
-        self.sp_follow = self._kmspin(5.0)
-        self.sp_follow.setToolTip(self.tr('Real width of the visible map area '
-                                          'while following the route'))
+        self.sz_follow = MapSizeEdit(5.0, tooltip=self.tr('Real width (or scale) of the visible map '
+                                                          'area while following the route'))
         self.b_follow = QPushButton(self.tr('From current view'))
         self.b_follow.clicked.connect(self._capture_follow)
         row = QHBoxLayout()
-        row.addWidget(self.sp_follow)
+        row.addWidget(self.sz_follow)
         row.addWidget(self.b_follow)
         self.lbl_follow = QLabel(self.tr('View width:'))
         fl.addRow(self.lbl_follow, row)
@@ -295,6 +319,14 @@ class MapReelDialog(QDialog):
             self.chk_mp4.setToolTip(self.tr('ffmpeg not found'))
         self.lbl_ffmpeg.setVisible(not self.ffmpeg_exe)
         fl.addRow(self.tr('Resolution:'), self.cb_size)
+        self.cb_unit = QComboBox()
+        self.cb_unit.addItem(self.tr('Width in km'), UNIT_KM)
+        self.cb_unit.addItem(self.tr('Scale 1:N'), UNIT_SCALE)
+        self.cb_unit.setToolTip(self.tr('How map sizes are entered for all zooms. The scale refers to '
+                                        'the true ground scale of the picture at 96 dpi; the same '
+                                        'scale covers a larger area in a larger video.'))
+        self.cb_unit.currentIndexChanged.connect(self._on_unit_changed)
+        fl.addRow(self.tr('Map size as:'), self.cb_unit)
         fl.addRow(self.tr('Folder:'), self.fw_out)
         fl.addRow('', row)
         fl.addRow('', self.chk_mp4)
@@ -416,17 +448,17 @@ class MapReelDialog(QDialog):
                                           'the start point; it cross-fades into a view straight down '
                                           'in 3D, from which the camera descends into the flight.'))
         fl.addRow(self.tr('Intro:'), self.chk_intro)
-        self.sp_intro_w = self._kmspin(800.0)
-        self.sp_intro_w.setRange(5.0, 5000.0)
-        self.sp_intro_w.setDecimals(0)
-        self.sp_intro_w.setToolTip(self.tr('Width of the map at the beginning of the zoom'))
+        self.sz_intro = MapSizeEdit(800.0, km_range=(5.0, 5000.0), decimals=0,
+                                    tooltip=self.tr('Width (or scale) of the map at the beginning '
+                                                    'of the zoom'))
+        self.sz_intro.sp_scale.setValue(5000000.0)
         self.sp_intro_dur = self._dspin(1, 60, 6.0, ' s')
         self.sp_intro_dur.setToolTip(self.tr('Duration of the zoom'))
         self.sp_descent = self._dspin(0.5, 30, 4.0, ' s')
         self.sp_descent.setToolTip(self.tr('Duration of the descent from the view straight down '
                                            'into the chase position'))
         row = QHBoxLayout()
-        row.addWidget(self.sp_intro_w)
+        row.addWidget(self.sz_intro)
         row.addWidget(QLabel(self.tr('zoom')))
         row.addWidget(self.sp_intro_dur)
         row.addWidget(QLabel(self.tr('descent')))
@@ -514,6 +546,24 @@ class MapReelDialog(QDialog):
     def _mode(self):
         return self.cb_mode.currentData()
 
+    def _size_edits(self):
+        return (self.sz_start, self.sz_end, self.sz_follow, self.sz_intro)
+
+    def _width_px(self):
+        """Image width of the final video (also for a preview, so it shows
+        the same map area)."""
+        return int(self.cb_size.currentData().split('x')[0])
+
+    def _on_unit_changed(self, *_args):
+        unit = self.cb_unit.currentData()
+        for edit in self._size_edits():
+            edit.set_unit(unit, self._width_px())
+        scale = unit == UNIT_SCALE
+        self.chk_start_size.setText(self.tr('Fixed start scale:') if scale else self.tr('Fixed start size:'))
+        self.lbl_end.setText(self.tr('End scale:') if scale else self.tr('End width:'))
+        self.lbl_follow.setText(self.tr('View scale:') if scale else self.tr('View width:'))
+        self.lbl_intro.setText(self.tr('Start scale:') if scale else self.tr('Start width:'))
+
     def _on_mode_changed(self, *_args):
         mode = self._mode()
         zoom, flight = mode == 'zoom', mode == 'flight3d'
@@ -523,7 +573,7 @@ class MapReelDialog(QDialog):
         self.grp_route.setVisible(not zoom)
         self.grp_flight.setVisible(flight)
         # 2D route camera and pixel line width do not apply to the 3D flight
-        for w in (self.lbl_camera, self.cb_camera, self.lbl_follow, self.sp_follow,
+        for w in (self.lbl_camera, self.cb_camera, self.lbl_follow, self.sz_follow,
                   self.b_follow, self.lbl_smooth, self.sp_smooth, self.sp_line_width):
             w.setVisible(not flight)
         self.sp_msize.setVisible(not flight)
@@ -533,7 +583,7 @@ class MapReelDialog(QDialog):
 
     def _on_camera_changed(self, *_args):
         follow = self.cb_camera.currentData() == 'follow'
-        for w in (self.lbl_follow, self.sp_follow, self.b_follow,
+        for w in (self.lbl_follow, self.sz_follow, self.b_follow,
                   self.lbl_smooth, self.sp_smooth):
             w.setEnabled(follow)
 
@@ -578,7 +628,29 @@ class MapReelDialog(QDialog):
         self.target = pt_merc
         ll = QgsCoordinateTransform(MERC, WGS84, QgsProject.instance()).transform(pt_merc)
         self.lbl_target.setText('{:.6f}, {:.6f} (lon, lat)'.format(ll.x(), ll.y()))
+        self._update_end_label()
         self._show_canvas_items()
+
+    def _clear_target(self):
+        self.target = None
+        self.lbl_target.setText(self.tr('– not set yet –'))
+        self._update_end_label()
+        self._show_canvas_items()
+
+    def _update_end_label(self):
+        if self.target is not None:
+            text = self.tr('End: centred on the target point')
+        elif self.end_view is not None:
+            text = self.tr('End: centre of the captured end view')
+        else:
+            text = self.tr('End: set a target point or use a map view as end')
+        self.lbl_end_view.setText(text)
+
+    def _zoom_end(self):
+        """Centre of the end of the zoom: the target point, else the end view."""
+        if self.target is not None:
+            return self.target.x(), self.target.y()
+        return self.end_view
 
     def _target_from_selection(self):
         layer, geom = self._selected_feature()
@@ -667,7 +739,7 @@ class MapReelDialog(QDialog):
     def _capture_follow(self):
         cx, cy, w, _h = self._canvas_view_merc()
         y = self._route_center_y() if self.route else cy
-        self.sp_follow.setValue(self._merc_to_km(w, y))
+        self.sz_follow.set_km(self._merc_to_km(w, y), self._width_px())
 
     # ------------------------------------------------------ canvas items
     def _show_canvas_items(self):
@@ -681,6 +753,20 @@ class MapReelDialog(QDialog):
             m.setPenWidth(3)
             m.setColor(QColor('#e31a1c'))
             self._vmarker = m
+        if self._mode() == 'zoom' and self.target is None and self.end_view is not None:
+            w_px, h_px = (int(v) for v in self.cb_size.currentData().split('x'))
+            cx, cy = self.end_view
+            w = self._km_to_merc(self.sz_end.width_km(w_px), cy)
+            h = w * h_px / float(w_px)
+            ring = [QgsPointXY(cx - w / 2, cy - h / 2), QgsPointXY(cx + w / 2, cy - h / 2),
+                    QgsPointXY(cx + w / 2, cy + h / 2), QgsPointXY(cx - w / 2, cy + h / 2),
+                    QgsPointXY(cx - w / 2, cy - h / 2)]
+            b = QgsRubberBand(self.canvas, GEOM_LINE)
+            b.setColor(QColor('#e31a1c'))
+            b.setWidth(2)
+            b.setLineStyle(PEN_DASH)
+            b.setToGeometry(QgsGeometry.fromPolylineXY(ring), MERC)
+            self._cam_bands.append(b)
         if self._mode() in ('route', 'flight3d') and self.route:
             rb = QgsRubberBand(self.canvas, GEOM_LINE)
             rb.setColor(QColor(227, 26, 28, 160))
@@ -760,8 +846,11 @@ class MapReelDialog(QDialog):
 
     def _capture_end(self):
         cx, cy, w, _h = self._canvas_view_merc()
+        self.end_view = (cx, cy)
+        self._update_end_label()
+        self._show_canvas_items()
         y = self.target.y() if self.target else cy
-        self.sp_end.setValue(self._merc_to_km(w, y))
+        self.sz_end.set_km(self._merc_to_km(w, y), self._width_px())
 
     # ------------------------------------------------------------ render
     def _style(self):
@@ -773,22 +862,25 @@ class MapReelDialog(QDialog):
         }
 
     def _zoom_job(self, aspect):
-        if self.target is None:
-            self._warn(self.tr('Please set a target point first.'))
+        end = self._zoom_end()
+        if end is None:
+            self._warn(self.tr('Please set a target point or use a map view as end.'))
             return None
         cx, cy, sw, sh = self.start_view or self._canvas_view_merc()
         w0 = max(sw, sh / aspect)            # output frame covers the start view
-        w1 = self._km_to_merc(self.sp_end.value(), self.target.y())
+        if self.chk_start_size.isChecked():  # fixed size around the centre of the start view
+            w0 = self._km_to_merc(self.sz_start.width_km(self._width_px()), cy)
+        w1 = self._km_to_merc(self.sz_end.width_km(self._width_px()), end[1])
         extents = compute_frames(
             start=(cx, cy, w0),
-            target=(self.target.x(), self.target.y()),
+            target=end,
             end_width=w1, aspect=aspect,
             fps=self._fps(), seconds=self.sp_dur.value(),
             hold_start=self.sp_hold0.value(), hold_end=self.sp_hold1.value(),
             easing=self.cb_ease.currentData(),
             reverse=self.chk_reverse.isChecked())
         overlays = None
-        if self.chk_marker.isChecked():
+        if self.chk_marker.isChecked() and self.target is not None:   # no marker for an end view
             overlays = [{'point': (self.target.x(), self.target.y())}] * len(extents)
         return extents, overlays, self._style(), 'zoom.mp4'
 
@@ -803,7 +895,7 @@ class MapReelDialog(QDialog):
             hold_start=self.sp_hold0.value(), hold_end=self.sp_hold1.value(),
             easing=self.cb_ease.currentData(),
             camera=self.cb_camera.currentData(),
-            follow_width=self._km_to_merc(self.sp_follow.value(), self._route_center_y()),
+            follow_width=self._km_to_merc(self.sz_follow.width_km(self._width_px()), self._route_center_y()),
             smooth=self.sp_smooth.value())
         cum = cumulative(coords)
         marker = self.chk_marker.isChecked()
@@ -927,7 +1019,7 @@ class MapReelDialog(QDialog):
             'samples': self.sp_samples.value(),
             'trail': self.chk_trail.isChecked(),
             'intro': self.chk_intro.isChecked(),
-            'intro_width': self.sp_intro_w.value() * 1000.0,
+            'intro_width': self.sz_intro.width_km(self._width_px()) * 1000.0,
             'intro_seconds': self.sp_intro_dur.value(),
             'descent_seconds': self.sp_descent.value(),
             'line_px': self._px(self.sp_line_width.value()),
@@ -1084,7 +1176,10 @@ class MapReelDialog(QDialog):
             'duration': self.sp_dur.value(),
             'hold_start': self.sp_hold0.value(),
             'hold_end': self.sp_hold1.value(),
-            'end_km': self.sp_end.value(),
+            'end_km': self.sz_end.values()[0], 'end_scale': self.sz_end.values()[1],
+            'start_fixed': self.chk_start_size.isChecked(),
+            'start_km': self.sz_start.values()[0], 'start_scale': self.sz_start.values()[1],
+            'size_unit': self.cb_unit.currentData(),
             'easing': self.cb_ease.currentData(),
             'size': self.cb_size.currentData(),
             'out_dir': self.fw_out.filePath(),
@@ -1093,7 +1188,7 @@ class MapReelDialog(QDialog):
             'marker_size': self.sp_msize.value(),
             'mp4': self.chk_mp4.isChecked(),
             'camera': self.cb_camera.currentData(),
-            'follow_km': self.sp_follow.value(),
+            'follow_km': self.sz_follow.values()[0], 'follow_scale': self.sz_follow.values()[1],
             'smooth': self.sp_smooth.value(),
             'line_color': self.btn_line_color.color().name(),
             'line_width': self.sp_line_width.value(),
@@ -1117,7 +1212,7 @@ class MapReelDialog(QDialog):
             'camera_path': self.chk_campath.isChecked(),
             'reuse_export': self.chk_reuse.isChecked(),
             'intro': self.chk_intro.isChecked(),
-            'intro_km': self.sp_intro_w.value(),
+            'intro_km': self.sz_intro.values()[0], 'intro_scale': self.sz_intro.values()[1],
             'intro_seconds': self.sp_intro_dur.value(),
             'descent_seconds': self.sp_descent.value(),
         }
@@ -1139,8 +1234,13 @@ class MapReelDialog(QDialog):
         self.sp_dur.setValue(s.value(SETTINGS + 'duration', 6.0, type=float))
         self.sp_hold0.setValue(s.value(SETTINGS + 'hold_start', 1.0, type=float))
         self.sp_hold1.setValue(s.value(SETTINGS + 'hold_end', 1.5, type=float))
-        self.sp_end.setValue(s.value(SETTINGS + 'end_km', 3.0, type=float))
-        self.sp_follow.setValue(s.value(SETTINGS + 'follow_km', 5.0, type=float))
+        self.sz_end.set_values(s.value(SETTINGS + 'end_km', 3.0, type=float),
+                               s.value(SETTINGS + 'end_scale', 25000.0, type=float))
+        self.sz_follow.set_values(s.value(SETTINGS + 'follow_km', 5.0, type=float),
+                                  s.value(SETTINGS + 'follow_scale', 50000.0, type=float))
+        self.sz_start.set_values(s.value(SETTINGS + 'start_km', 500.0, type=float),
+                                 s.value(SETTINGS + 'start_scale', 5000000.0, type=float))
+        self.chk_start_size.setChecked(s.value(SETTINGS + 'start_fixed', False, type=bool))
         self.sp_smooth.setValue(s.value(SETTINGS + 'smooth', 1.0, type=float))
         self.sp_line_width.setValue(s.value(SETTINGS + 'line_width', 6, type=int))
         self.btn_line_color.setColor(QColor(s.value(SETTINGS + 'line_color', '#e31a1c')))
@@ -1175,7 +1275,17 @@ class MapReelDialog(QDialog):
         self.chk_campath.setChecked(s.value(SETTINGS + 'camera_path', False, type=bool))
         self.chk_reuse.setChecked(s.value(SETTINGS + 'reuse_export', True, type=bool))
         self.chk_intro.setChecked(s.value(SETTINGS + 'intro', False, type=bool))
-        self.sp_intro_w.setValue(s.value(SETTINGS + 'intro_km', 800.0, type=float))
+        self.sz_intro.set_values(s.value(SETTINGS + 'intro_km', 800.0, type=float),
+                                 s.value(SETTINGS + 'intro_scale', 5000000.0, type=float))
+        unit = s.value(SETTINGS + 'size_unit', UNIT_KM)
+        idx = self.cb_unit.findData(unit)
+        if idx >= 0:               # values are stored per unit: no conversion on loading
+            for edit in self._size_edits():
+                edit.show_unit(unit)
+            self.cb_unit.blockSignals(True)
+            self.cb_unit.setCurrentIndex(idx)
+            self.cb_unit.blockSignals(False)
+            self._on_unit_changed()
         self.sp_intro_dur.setValue(s.value(SETTINGS + 'intro_seconds', 6.0, type=float))
         self.sp_descent.setValue(s.value(SETTINGS + 'descent_seconds', 4.0, type=float))
         blender = s.value(SETTINGS + 'blender', '')
@@ -1185,7 +1295,7 @@ class MapReelDialog(QDialog):
 
     # ------------------------------------------------------------- misc
     def _on_intro_toggled(self, on):
-        for w in (self.sp_intro_w, self.sp_intro_dur, self.sp_descent, self.lbl_intro):
+        for w in (self.sz_intro, self.sp_intro_dur, self.sp_descent, self.lbl_intro):
             w.setEnabled(bool(on))
 
     def _check_blender(self, *_args):

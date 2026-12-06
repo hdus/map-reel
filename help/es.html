@@ -30,17 +30,17 @@ Si la barra es demasiado estrecha, el icono está oculto tras la flecha <b>»</b
 
 <h2><a name="zoom">Modo «Zoom a un punto»</a></h2>
 <ol>
-  <li>Definir el <b>Punto de destino</b>:
+  <li>Definir el <b>Punto de destino</b> (opcional – sin él, el zoom va de la vista inicial a la vista final, ver el paso 3):
     <ul>
       <li><b>Desde la selección</b> – objeto seleccionado de la capa activa (en líneas/polígonos, un punto
           sobre el objeto). Si la capa solo tiene un objeto, no hace falta seleccionar nada.</li>
       <li><b>Clic en el mapa</b> – hacer clic directamente en el punto del mapa.</li>
     </ul>
     El punto de destino se muestra como una cruz roja en el mapa.</li>
-  <li>Acercar a la vista general deseada y pulsar <b>Vista actual como inicio</b>.
+  <li>Acercar a la vista general deseada y pulsar <b>Vista actual como inicio</b>. Con <b>Tamaño inicial fijo</b> (o <b>Escala inicial fija</b>) el zoom empieza con ese ancho o esa escala alrededor del centro de la vista inicial.
       Sin este paso se usa como inicio la vista del mapa al renderizar.</li>
   <li>Introducir el <b>Ancho final</b> en km – el ancho real del área visible al final.
-      O acercar a la vista final deseada y pulsar <b>Desde la vista actual</b>.</li>
+      O acercar a la vista final deseada y pulsar <b>Vista actual como final</b>: toma su tamaño y, si no hay punto de destino, también su centro – el zoom va entonces de la vista inicial a esta vista final (marco rojo discontinuo en el mapa). <b>Borrar</b> elimina el punto de destino.</li>
   <li>Ajustar la animación y la salida (ver abajo) y pulsar <b>Renderizar</b>.</li>
 </ol>
 <p>El zoom es logarítmico, por lo que su velocidad parece constante. El punto de destino mantiene
@@ -113,6 +113,7 @@ fotograma Full HD tarda varios segundos según el equipo, mucho menos con tarjet
 <h2>Ajustes de salida</h2>
 <table>
   <tr><th>Ajuste</th><th>Significado</th></tr>
+  <tr><td>Tamaño del mapa como</td><td><b>Ancho en km</b> o <b>Escala 1:N</b> para todos los zooms (inicio y fin del zoom, vista al seguir la ruta, inicio de la intro 3D). La escala es la escala real sobre el terreno de la imagen a 96 dpi: 1:25 000 muestra 12,7 km en un vídeo de 1920 píxeles de ancho. La misma escala cubre un área mayor en un vídeo más grande; los anchos en km no cambian.</td></tr>
   <tr><td>Resolución</td><td>Tamaño de imagen, p. ej. Full HD 1920×1080 o 4K.</td></tr>
   <tr><td>Carpeta</td><td>Carpeta de destino para <code>frame_0000.png</code>, <code>frame_0001.png</code>, …
       Los fotogramas existentes en la carpeta se eliminan tras confirmación.</td></tr>

@@ -30,7 +30,7 @@ too narrow, the icon is hidden behind the <b>»</b> arrow.</p>
 
 <h2><a name="zoom">Mode “Zoom to point”</a></h2>
 <ol>
-  <li>Set the <b>Target point</b>:
+  <li>Set the <b>Target point</b> (optional – without it the zoom goes from the start view to the end view, see step 3):
     <ul>
       <li><b>From selection</b> – selected feature of the active layer (for lines/polygons a
           point on the feature). If the layer has only one feature, nothing needs to be selected.</li>
@@ -38,9 +38,9 @@ too narrow, the icon is hidden behind the <b>»</b> arrow.</p>
     </ul>
     The target point is shown as a red cross in the map.</li>
   <li>Zoom to the desired overview and click <b>Use current view as start</b>.
-      Without this step the map view at render time is used as start.</li>
+      Without this step the map view at render time is used as start. With <b>Fixed start size</b> (or <b>Fixed start scale</b>) the zoom starts with that width or scale around the centre of the start view.</li>
   <li>Enter the <b>End width</b> in km – the real width of the visible area at the end.
-      Alternatively zoom to the desired end view and click <b>From current view</b>.</li>
+      Alternatively zoom to the desired end view and click <b>Use current view as end</b>: this takes its size and, if no target point is set, also its centre – the zoom then runs from the start view to this end view (shown as a dashed red frame in the map). <b>Clear</b> removes a target point.</li>
   <li>Adjust animation and output (see below) and click <b>Render</b>.</li>
 </ol>
 <p>The zoom is logarithmic, so its speed looks constant. The target keeps its position
@@ -113,6 +113,7 @@ frame takes several seconds depending on the computer, much less with a graphics
 <h2>Output settings</h2>
 <table>
   <tr><th>Setting</th><th>Meaning</th></tr>
+  <tr><td>Map size as</td><td><b>Width in km</b> or <b>Scale 1:N</b> for all zooms (zoom start and end, view while following a route, start of the 3D intro). The scale is the true ground scale of the picture at 96 dpi: 1:25,000 shows 12.7 km on a 1920-pixel-wide video. The same scale covers a larger area in a larger video; widths in km stay the same.</td></tr>
   <tr><td>Resolution</td><td>Image size, e.g. Full HD 1920×1080 or 4K.</td></tr>
   <tr><td>Folder</td><td>Target folder for <code>frame_0000.png</code>, <code>frame_0001.png</code>, …
       Existing frames in the folder are deleted after confirmation.</td></tr>

@@ -85,7 +85,7 @@ The `.ts` files in `i18n/` are the translation sources, the `.qm` files are
 what QGIS loads. After changing user-visible strings:
 
 ```bash
-pyside6-lupdate -no-obsolete plugin.py dialog.py renderer.py help.py flight3d/runner.py \
+pyside6-lupdate -no-obsolete plugin.py dialog.py renderer.py help.py mapsize.py flight3d/runner.py \
   -ts i18n/map_reel_de.ts i18n/map_reel_fr.ts i18n/map_reel_es.ts
 linguist i18n/map_reel_de.ts          # translate (Qt Linguist)
 pyside6-lrelease i18n/*.ts

@@ -27,6 +27,8 @@ changelog=
     - 3D flight: export cache. Terrain, map texture and detail tiles are reused as long as route, elevation model, map layers with their styles and export settings are unchanged; camera, timing and render changes start Blender directly
     - 3D flight: optional camera path in the map (camera, look-at point, lines of sight), updated live while changing the settings
     - Camera rig moved to flight3d/rig.py, shared by Blender and the plugin (identical camera)
+    - Map sizes of all zooms can be entered as width in km or as scale 1:N (zoom end, new optional fixed zoom start, view while following a route, start of the 3D intro); scale = true ground scale of the picture at 96 dpi
+    - Zoom to point: the target point is optional; Use current view as end takes the end view, and without a target point the zoom runs from the start view to the end view (end frame shown dashed in the map); Clear removes the target point
     0.10.0
     - 3D flight: optional intro. A 2D map zoom from far away (e.g. 800 km) onto the start of the route cross-fades into the 3D terrain seen straight down; the camera then turns and descends into the chase position and the flight begins. One continuous frame sequence and MP4
     - The zoom is rendered in the UTM frame of the terrain, so its last picture matches the first 3D picture (north up, same ground width)

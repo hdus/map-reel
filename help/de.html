@@ -31,7 +31,7 @@ Ist die Werkzeugleiste zu schmal, liegt das Icon hinter dem Pfeil <b>»</b>.</p>
 
 <h2><a name="zoom">Modus „Zoom auf Punkt“</a></h2>
 <ol>
-  <li><b>Zielpunkt</b> festlegen:
+  <li><b>Zielpunkt</b> festlegen (optional – ohne Zielpunkt zoomt MapReel von der Start- auf die Endansicht, siehe Schritt 3):
     <ul>
       <li><b>Aus Auswahl übernehmen</b> – ausgewähltes Feature des aktiven Layers
           (bei Linien/Flächen ein Punkt auf dem Objekt). Hat der Layer nur ein Feature,
@@ -39,10 +39,10 @@ Ist die Werkzeugleiste zu schmal, liegt das Icon hinter dem Pfeil <b>»</b>.</p>
       <li><b>In Karte klicken</b> – Punkt direkt in der Karte anklicken.</li>
     </ul>
     Der Zielpunkt wird als rotes Kreuz in der Karte angezeigt.</li>
-  <li>Auf die gewünschte Übersicht zoomen und <b>Aktuelle Ansicht als Start</b> klicken.
+  <li>Auf die gewünschte Übersicht zoomen und <b>Aktuelle Ansicht als Start</b> klicken. Mit <b>Feste Startgrösse</b> (bzw. <b>Fester Startmassstab</b>) beginnt der Zoom mit dieser Breite bzw. diesem Massstab um die Mitte der Startansicht.
       Ohne diesen Schritt gilt die Kartenansicht beim Rendern als Start.</li>
   <li><b>Endbreite</b> in km eingeben – die tatsächliche Breite des Bildausschnitts am Ende.
-      Alternativ auf die gewünschte Endansicht zoomen und <b>Aus aktueller Ansicht</b> klicken.</li>
+      Alternativ auf die gewünschte Endansicht zoomen und <b>Aktuelle Ansicht als Ende</b> klicken: Das übernimmt ihre Grösse und, wenn kein Zielpunkt gesetzt ist, auch ihre Mitte – der Zoom läuft dann von der Start- auf diese Endansicht (als gestrichelter roter Rahmen in der Karte). <b>Entfernen</b> löscht einen Zielpunkt.</li>
   <li>Animation und Ausgabe einstellen (siehe unten) und <b>Rendern</b> klicken.</li>
 </ol>
 <p>Der Zoom verläuft logarithmisch, wirkt also gleichmäßig schnell. Der Zielpunkt
@@ -115,6 +115,7 @@ Full-HD-Frame je nach Rechner mehrere Sekunden, mit einer Grafikkarte deutlich w
 <h2>Einstellungen Ausgabe</h2>
 <table>
   <tr><th>Einstellung</th><th>Bedeutung</th></tr>
+  <tr><td>Kartengrösse als</td><td><b>Breite in km</b> oder <b>Massstab 1:N</b> für alle Zooms (Start und Ende des Zooms, Ansicht beim Folgen der Route, Start des 3D-Intros). Der Massstab ist der wahre Bodenmassstab des Bildes bei 96 dpi: 1:25 000 zeigt 12,7 km auf einem 1920 Pixel breiten Video. Derselbe Massstab zeigt in einem grösseren Video eine grössere Fläche; Breiten in km bleiben gleich.</td></tr>
   <tr><td>Auflösung</td><td>Bildgröße, z.B. Full HD 1920×1080 oder 4K.</td></tr>
   <tr><td>Ordner</td><td>Zielordner für <code>frame_0000.png</code>, <code>frame_0001.png</code>, …
       Vorhandene Frames im Ordner werden nach Rückfrage gelöscht.</td></tr>
